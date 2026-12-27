@@ -1,0 +1,61 @@
+package fr.thrx.puphub.service;
+
+import fr.thrx.puphub.dto.DateRange;
+import fr.thrx.puphub.dto.WalkRequest;
+import fr.thrx.puphub.dto.WalkResponse;
+import fr.thrx.puphub.exception.NotFoundException;
+import fr.thrx.puphub.mapper.WalkMapper;
+import fr.thrx.puphub.model.Walk;
+import fr.thrx.puphub.repository.WalkRepository;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class WalkService {
+
+    private final WalkMapper walkMapper;
+    private final WalkRepository walkRepository;
+    private final PuppyService puppyService;
+    private final DayService dayService;
+    private final Clock clock;
+
+    @Transactional(readOnly = true)
+    public List<WalkResponse> list(Long puppyId, LocalDate from, LocalDate to) {
+        puppyService.requireExists(puppyId);
+        DateRange range = DateRange.of(from, to, LocalDate.now(clock));
+        return walkRepository
+                .findByPuppyIdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtDesc(
+                        puppyId, range.start(), range.endExclusive())
+                .stream().map(walkMapper::toResponse).toList();
+    }
+
+    public WalkResponse create(Long puppyId, WalkRequest request) {
+        puppyService.requireExists(puppyId);
+        Walk walk = new Walk();
+        walk.setPuppyId(puppyId);
+        walkMapper.update(request, walk);
+        walkRepository.save(walk);
+        dayService.completeWalkStep(puppyId, walk.getStartedAt(), walk.getLocation());
+        return walkMapper.toResponse(walk);
+    }
+
+    public WalkResponse update(Long puppyId, Long walkId, WalkRequest request) {
+        Walk walk = find(puppyId, walkId);
+        walkMapper.update(request, walk);
+        return walkMapper.toResponse(walk);
+    }
+
+    public void delete(Long puppyId, Long walkId) {
+        walkRepository.delete(find(puppyId, walkId));
+    }
+
+    private Walk find(Long puppyId, Long walkId) {
+        return walkRepository.findByIdAndPuppyId(walkId, puppyId).orElseThrow(() -> new NotFoundException("Walk"));
+    }
+}

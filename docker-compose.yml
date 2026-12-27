@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: puphub
+      POSTGRES_USER: puphub
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-puphub}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U puphub -d puphub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/puphub
+      DB_USER: puphub
+      DB_PASSWORD: ${DB_PASSWORD:-puphub}
+      APP_TIME_ZONE: ${APP_TIME_ZONE:-Europe/Paris}
+      APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    ports:
+      # Local only: the public entry point is the reverse proxy.
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  db-data:
