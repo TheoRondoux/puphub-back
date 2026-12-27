@@ -15,7 +15,7 @@ public interface AchievementMapper {
     @Mapping(target = "code", source = "candidate.code")
     @Mapping(target = "status", constant = "UNLOCKED")
     @Mapping(target = "progressPercent", constant = "100")
-    @Mapping(target = "requiredCode", ignore = true)
+    @Mapping(target = "requiredMinutes", ignore = true)
     AchievementResponse toUnlocked(AchievementCandidate candidate, AchievementUnlock unlock);
 
     @Mapping(target = "progressPercent", source = "candidate.progress")

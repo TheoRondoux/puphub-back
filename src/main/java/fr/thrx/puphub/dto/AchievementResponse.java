@@ -1,20 +1,22 @@
 package fr.thrx.puphub.dto;
 
 import fr.thrx.puphub.model.AchievementCategory;
+import fr.thrx.puphub.model.AchievementCode;
 import fr.thrx.puphub.model.AchievementStatus;
 import java.time.LocalDate;
 
 public record AchievementResponse(
-        String code,
+        AchievementCode code,
         AchievementCategory category,
         AchievementStatus status,
         int progressPercent,
         LocalDate unlockedOn,
         /** Alone time to reach, for solitude achievements only. */
         Integer targetMinutes,
-        /** Name typed by the user, for obedience achievements only. */
+        /** The command, for obedience achievements only. */
+        Long commandId,
         String commandName,
-        /** Achievement to unlock first, when the status is LOCKED. */
-        String requiredCode,
+        /** Alone time to reach first, when the status is LOCKED. */
+        Integer requiredMinutes,
         boolean acknowledged) {
 }

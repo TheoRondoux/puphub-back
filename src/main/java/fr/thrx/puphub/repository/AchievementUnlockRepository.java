@@ -1,5 +1,6 @@
 package fr.thrx.puphub.repository;
 
+import fr.thrx.puphub.model.AchievementCode;
 import fr.thrx.puphub.model.AchievementUnlock;
 import java.time.LocalDate;
 import java.util.List;
@@ -14,8 +15,8 @@ public interface AchievementUnlockRepository extends JpaRepository<AchievementUn
     /** Safe when two requests unlock the same achievement at once. */
     @Modifying
     @Query("""
-            insert into AchievementUnlock (puppyId, code, unlockedOn, acknowledged)
-            values (:puppyId, :code, :unlockedOn, false) on conflict do nothing
+            insert into AchievementUnlock (puppyId, code, reference, unlockedOn, acknowledged)
+            values (:puppyId, :code, :reference, :unlockedOn, false) on conflict do nothing
             """)
-    void unlock(Long puppyId, String code, LocalDate unlockedOn);
+    void unlock(Long puppyId, AchievementCode code, Long reference, LocalDate unlockedOn);
 }

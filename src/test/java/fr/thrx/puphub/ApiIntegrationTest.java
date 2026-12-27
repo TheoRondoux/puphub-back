@@ -137,12 +137,12 @@ class ApiIntegrationTest {
         mockMvc.perform(get(base + "/achievements"))
                 .andExpect(jsonPath("$.totalCount").value(11))
                 .andExpect(jsonPath("$.unlockedCount").value(3))
-                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_60')].progressPercent").value(60))
-                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_120')].status").value("LOCKED"))
-                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_120')].targetMinutes").value(120))
-                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_120')].requiredCode").value("ALONE_60"));
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE' && @.targetMinutes==60)].progressPercent").value(60))
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE' && @.targetMinutes==120)].status").value("LOCKED"))
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE' && @.targetMinutes==120)].targetMinutes").value(120))
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE' && @.targetMinutes==120)].requiredMinutes").value(60));
 
-        send(post(base + "/achievements/ALONE_30/acknowledge"), null).andExpect(status().isNoContent());
+        send(post(base + "/achievements/ALONE/acknowledge?targetMinutes=30"), null).andExpect(status().isNoContent());
         mockMvc.perform(get(base + "/dashboard"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.newAchievements.length()").value(2))

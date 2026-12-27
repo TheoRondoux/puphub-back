@@ -20,13 +20,23 @@ MVC en couches, sous `src/main/java/fr/thrx/puphub` :
 
 ## Lancer
 
+Tout dans Docker (base et API sur `http://localhost:8080`) :
+
 ```bash
-docker compose up -d
+docker compose up -d --build
+```
+
+Pour développer, seulement la base dans Docker :
+
+```bash
+docker compose up -d db
 ```
 
 ```bash
 ./mvnw spring-boot:run
 ```
+
+En production, définir `DB_PASSWORD` (avant la première création de la base) et `APP_CORS_ORIGINS`, par exemple dans un fichier `.env` à côté de `compose.yaml`.
 
 Tests (Docker requis, via Testcontainers) :
 
@@ -71,7 +81,7 @@ Préfixe : `/api/v1/puppies`. JSON en camelCase, dates `2026-12-27`, heures `16:
 | `GET /{id}/days/{date}` ; `POST /{id}/days/{date}/steps` | Ma journée |
 | `PUT`, `DELETE /{id}/days/steps/{stepId}` | Modifier une étape |
 | `GET`, `PUT /{id}/reminder-settings` | Rappels |
-| `GET /{id}/achievements` ; `POST /{id}/achievements/{code}/acknowledge` | Succès, « Succès débloqué ! » |
+| `GET /{id}/achievements` ; `POST /{id}/achievements/{code}/acknowledge` (`?targetMinutes=` pour `ALONE`, `?commandId=` pour `COMMAND`) | Succès, « Succès débloqué ! » |
 | `GET`, `PUT /{id}/goals` | Objectifs de propreté |
 | `GET`, `POST /{id}/checklist` ; `PUT`, `DELETE /{id}/checklist/{itemId}` | Avant l'arrivée |
 

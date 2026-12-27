@@ -124,8 +124,10 @@ CREATE TABLE checklist_item (
 
 CREATE TABLE achievement_unlock (
     puppy_id     BIGINT NOT NULL REFERENCES puppy (id) ON DELETE CASCADE,
-    code         VARCHAR(40) NOT NULL,
+    code         VARCHAR(30) NOT NULL,
+    -- Minutes for ALONE, command id for COMMAND, 0 otherwise.
+    reference    BIGINT NOT NULL,
     unlocked_on  DATE NOT NULL,
     acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
-    PRIMARY KEY (puppy_id, code)
+    PRIMARY KEY (puppy_id, code, reference)
 );

@@ -6,6 +6,8 @@ import fr.thrx.puphub.exception.NotFoundException;
 import fr.thrx.puphub.mapper.AchievementMapper;
 import fr.thrx.puphub.model.AchievementCandidate;
 import fr.thrx.puphub.model.AchievementCategory;
+import fr.thrx.puphub.model.AchievementCode;
+import fr.thrx.puphub.model.AchievementKey;
 import fr.thrx.puphub.model.AchievementStatus;
 import fr.thrx.puphub.model.AchievementUnlock;
 import fr.thrx.puphub.model.Command;
@@ -56,44 +58,46 @@ public class AchievementService {
     /** Stores newly earned achievements and returns the state of all of them. Unlocks are permanent. */
     public AchievementsResponse evaluate(Long puppyId) {
         List<AchievementCandidate> candidates = candidates(puppyService.get(puppyId));
-        Map<String, AchievementUnlock> unlocks = unlocks(puppyId);
+        Map<AchievementKey, AchievementUnlock> unlocks = unlocks(puppyId);
         LocalDate today = LocalDate.now(clock);
         for (AchievementCandidate candidate : candidates) {
-            if (candidate.progress() >= 100 && !unlocks.containsKey(candidate.code())) {
-                unlockRepository.unlock(puppyId, candidate.code(), today);
+            if (candidate.progress() >= 100 && !unlocks.containsKey(candidate.key())) {
+                unlockRepository.unlock(puppyId, candidate.code(), candidate.key().reference(), today);
             }
         }
         unlocks = unlocks(puppyId);
 
         boolean allUnlocked = !candidates.isEmpty()
-                && candidates.stream().map(AchievementCandidate::code).allMatch(unlocks::containsKey);
+                && candidates.stream().map(AchievementCandidate::key).allMatch(unlocks::containsKey);
         if (allUnlocked) {
-            unlockRepository.unlock(puppyId, "PERFECT_PUPPY", today);
+            unlockRepository.unlock(puppyId, AchievementCode.PERFECT_PUPPY, 0L, today);
             unlocks = unlocks(puppyId);
         }
 
         List<AchievementResponse> achievements = new ArrayList<>();
         for (AchievementCandidate candidate : candidates) {
-            achievements.add(toResponse(candidate, unlocks.get(candidate.code())));
+            achievements.add(toResponse(candidate, unlocks.get(candidate.key())));
         }
-        long earned = candidates.stream().map(AchievementCandidate::code).filter(unlocks::containsKey).count();
+        long earned = candidates.stream().map(AchievementCandidate::key).filter(unlocks::containsKey).count();
         int finalProgress = candidates.isEmpty() ? 0 : (int) (earned * 100 / candidates.size());
-        achievements.add(toResponse(new AchievementCandidate("PERFECT_PUPPY", AchievementCategory.FINAL,
-                finalProgress, earned > 0, null, null, null), unlocks.get("PERFECT_PUPPY")));
+        AchievementCandidate perfect = new AchievementCandidate(AchievementCode.PERFECT_PUPPY, AchievementCategory.FINAL,
+                finalProgress, earned > 0, null, null, null, null);
+        achievements.add(toResponse(perfect, unlocks.get(perfect.key())));
 
         long unlockedCount = achievements.stream().filter(a -> a.status() == AchievementStatus.UNLOCKED).count();
         return achievementMapper.toResponse(unlockedCount, achievements.size(), achievements);
     }
 
-    public void acknowledge(Long puppyId, String code) {
-        unlockRepository.findById(new AchievementUnlock.Key(puppyId, code))
+    public void acknowledge(Long puppyId, AchievementCode code, Integer targetMinutes, Long commandId) {
+        long reference = AchievementKey.of(code, targetMinutes, commandId).reference();
+        unlockRepository.findById(new AchievementUnlock.Key(puppyId, code, reference))
                 .orElseThrow(() -> new NotFoundException("Unlocked achievement"))
                 .setAcknowledged(true);
     }
 
-    private Map<String, AchievementUnlock> unlocks(Long puppyId) {
+    private Map<AchievementKey, AchievementUnlock> unlocks(Long puppyId) {
         return unlockRepository.findByPuppyId(puppyId).stream()
-                .collect(Collectors.toMap(AchievementUnlock::getCode, Function.identity()));
+                .collect(Collectors.toMap(AchievementUnlock::key, Function.identity()));
     }
 
     private List<AchievementCandidate> candidates(Puppy puppy) {
@@ -102,47 +106,48 @@ public class AchievementService {
         List<ExerciseSession> sessions = sessionRepository.findByPuppyIdOrderByOccurredAtDescIdDesc(puppyId);
         List<AchievementCandidate> candidates = new ArrayList<>();
 
-        candidates.add(streak("HOUSE_TRAINED_NIGHT", cleanliness.nightStreak(), puppy.getNightStreakGoal()));
-        candidates.add(streak("HOUSE_TRAINED_DAY", cleanliness.dayStreak(), puppy.getDayStreakGoal()));
+        candidates.add(streak(AchievementCode.HOUSE_TRAINED_NIGHT, cleanliness.nightStreak(), puppy.getNightStreakGoal()));
+        candidates.add(streak(AchievementCode.HOUSE_TRAINED_DAY, cleanliness.dayStreak(), puppy.getDayStreakGoal()));
 
         int bestAlone = sessions.stream()
                 .filter(session -> session.isSuccess() && session.getAloneMinutes() != null)
                 .mapToInt(ExerciseSession::getAloneMinutes)
                 .max().orElse(0);
         boolean triedAlone = sessions.stream().anyMatch(session -> session.getAloneMinutes() != null);
-        String previousCode = null;
+        Integer previousMinutes = null;
         boolean previousReached = true;
         for (SolitudeStep step : solitudeStepRepository.findByPuppyIdOrderByMinutes(puppyId)) {
-            String code = "ALONE_" + step.getMinutes();
             boolean reached = bestAlone >= step.getMinutes();
             int progress = previousReached ? Math.min(100, bestAlone * 100 / step.getMinutes()) : 0;
-            candidates.add(new AchievementCandidate(code, AchievementCategory.SOLITUDE, progress,
-                    triedAlone && previousReached, step.getMinutes(), null, previousReached ? null : previousCode));
-            previousCode = code;
+            candidates.add(new AchievementCandidate(AchievementCode.ALONE, AchievementCategory.SOLITUDE, progress,
+                    triedAlone && previousReached, step.getMinutes(), null, null,
+                    previousReached ? null : previousMinutes));
+            previousMinutes = step.getMinutes();
             previousReached = reached;
         }
 
         for (Command command : commandRepository.findByPuppyIdAndArchivedFalseOrderById(puppyId)) {
             if (command.isHasAchievement()) {
                 int successes = ExerciseRules.recentSuccesses(sessions, command.getId());
-                candidates.add(new AchievementCandidate("COMMAND_" + command.getId(), AchievementCategory.OBEDIENCE,
+                candidates.add(new AchievementCandidate(AchievementCode.COMMAND, AchievementCategory.OBEDIENCE,
                         successes * 100 / ExerciseRules.MASTERY_ATTEMPTS,
-                        ExerciseRules.recentAttempts(sessions, command.getId()) > 0, null, command.getName(), null));
+                        ExerciseRules.recentAttempts(sessions, command.getId()) > 0, null, command.getId(),
+                        command.getName(), null));
             }
         }
         return candidates;
     }
 
-    private AchievementCandidate streak(String code, int streak, int goal) {
+    private AchievementCandidate streak(AchievementCode code, int streak, int goal) {
         return new AchievementCandidate(code, AchievementCategory.CLEANLINESS,
-                Math.min(100, streak * 100 / goal), streak > 0, null, null, null);
+                Math.min(100, streak * 100 / goal), streak > 0, null, null, null, null);
     }
 
     private AchievementResponse toResponse(AchievementCandidate candidate, AchievementUnlock unlock) {
         if (unlock != null) {
             return achievementMapper.toUnlocked(candidate, unlock);
         }
-        AchievementStatus status = candidate.requiredCode() != null ? AchievementStatus.LOCKED
+        AchievementStatus status = candidate.requiredMinutes() != null ? AchievementStatus.LOCKED
                 : candidate.started() ? AchievementStatus.IN_PROGRESS : AchievementStatus.NOT_STARTED;
         return achievementMapper.toPending(candidate, status);
     }
