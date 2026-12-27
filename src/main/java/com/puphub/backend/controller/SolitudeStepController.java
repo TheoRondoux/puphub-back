@@ -2,7 +2,7 @@ package com.puphub.backend.controller;
 
 import com.puphub.backend.dto.SolitudeStepRequest;
 import com.puphub.backend.dto.SolitudeStepResponse;
-import com.puphub.backend.service.ExerciseService;
+import com.puphub.backend.service.SolitudeStepService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -21,22 +21,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class SolitudeStepController {
 
-    private final ExerciseService exerciseService;
+    private final SolitudeStepService solitudeStepService;
 
     @GetMapping
     List<SolitudeStepResponse> list(@PathVariable Long puppyId) {
-        return exerciseService.listSteps(puppyId);
+        return solitudeStepService.list(puppyId);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     SolitudeStepResponse create(@PathVariable Long puppyId, @Valid @RequestBody SolitudeStepRequest request) {
-        return exerciseService.createStep(puppyId, request);
+        return solitudeStepService.create(puppyId, request);
     }
 
     @DeleteMapping("/{stepId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable Long puppyId, @PathVariable Long stepId) {
-        exerciseService.deleteStep(puppyId, stepId);
+        solitudeStepService.delete(puppyId, stepId);
     }
 }

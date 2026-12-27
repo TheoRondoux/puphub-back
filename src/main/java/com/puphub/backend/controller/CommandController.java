@@ -2,7 +2,7 @@ package com.puphub.backend.controller;
 
 import com.puphub.backend.dto.CommandRequest;
 import com.puphub.backend.dto.CommandResponse;
-import com.puphub.backend.service.ExerciseService;
+import com.puphub.backend.service.CommandService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -21,22 +21,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class CommandController {
 
-    private final ExerciseService exerciseService;
+    private final CommandService commandService;
 
     @GetMapping
     List<CommandResponse> list(@PathVariable Long puppyId) {
-        return exerciseService.listCommands(puppyId);
+        return commandService.list(puppyId);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     CommandResponse create(@PathVariable Long puppyId, @Valid @RequestBody CommandRequest request) {
-        return exerciseService.createCommand(puppyId, request);
+        return commandService.create(puppyId, request);
     }
 
     @DeleteMapping("/{commandId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable Long puppyId, @PathVariable Long commandId) {
-        exerciseService.deleteCommand(puppyId, commandId);
+        commandService.delete(puppyId, commandId);
     }
 }

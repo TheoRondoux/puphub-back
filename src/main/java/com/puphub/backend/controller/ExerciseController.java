@@ -29,18 +29,18 @@ public class ExerciseController {
     List<ExerciseResponse> list(@PathVariable Long puppyId,
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to) {
-        return exerciseService.listSessions(puppyId, from, to);
+        return exerciseService.list(puppyId, from, to);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ExerciseResponse create(@PathVariable Long puppyId, @Valid @RequestBody ExerciseRequest request) {
-        return exerciseService.createSession(puppyId, request);
+        return exerciseService.create(puppyId, request);
     }
 
     @DeleteMapping("/{exerciseId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable Long puppyId, @PathVariable Long exerciseId) {
-        exerciseService.deleteSession(puppyId, exerciseId);
+        exerciseService.delete(puppyId, exerciseId);
     }
 }

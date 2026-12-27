@@ -3,7 +3,6 @@ package com.puphub.backend.service;
 import com.puphub.backend.dto.DayResponse;
 import com.puphub.backend.dto.DayStepRequest;
 import com.puphub.backend.dto.DayStepResponse;
-import com.puphub.backend.dto.ReminderSettingsBody;
 import com.puphub.backend.exception.NotFoundException;
 import com.puphub.backend.model.DayStep;
 import com.puphub.backend.model.ReminderSettings;
@@ -23,7 +22,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.TreeSet;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,16 +37,6 @@ public class DayService {
     private final SolitudeStepRepository solitudeStepRepository;
     private final PuppyService puppyService;
     private final Clock clock;
-
-    @EventListener
-    void onPuppyCreated(PuppyCreatedEvent event) {
-        ReminderSettings settings = new ReminderSettings();
-        settings.setPuppyId(event.puppyId());
-        settings.getWalkTimes().addAll(List.of(LocalTime.of(8, 0), LocalTime.of(12, 30), LocalTime.of(14, 20),
-                LocalTime.of(17, 0), LocalTime.of(21, 0)));
-        settings.getMealTimes().addAll(List.of(LocalTime.of(7, 30), LocalTime.of(12, 0), LocalTime.of(18, 30)));
-        settingsRepository.save(settings);
-    }
 
     public DayResponse getDay(Long puppyId, LocalDate date) {
         puppyService.requireExists(puppyId);
@@ -96,27 +84,9 @@ public class DayService {
                 });
     }
 
-    @Transactional(readOnly = true)
-    public ReminderSettingsBody getSettings(Long puppyId) {
-        return ReminderSettingsBody.from(findSettings(puppyId));
-    }
-
-    /** Saves the settings and rebuilds the untouched steps of the days not yet over. */
-    public ReminderSettingsBody updateSettings(Long puppyId, ReminderSettingsBody body) {
-        ReminderSettings settings = findSettings(puppyId);
-        settings.getWalkTimes().clear();
-        settings.getWalkTimes().addAll(body.walkTimes());
-        settings.getMealTimes().clear();
-        settings.getMealTimes().addAll(body.mealTimes());
-        settings.setWalkReminderEnabled(body.walkReminderEnabled());
-        settings.setWalkReminderMinutesBefore(body.walkReminderMinutesBefore());
-        settings.setMealReminderEnabled(body.mealReminderEnabled());
-        settings.setSolitudeReminderEnabled(body.solitudeReminderEnabled());
-        settings.setSolitudeTime(body.solitudeTime());
-        settings.setQuietHoursEnabled(body.quietHoursEnabled());
-        settings.setQuietStart(body.quietStart());
-        settings.setQuietEnd(body.quietEnd());
-
+    /** Rebuilds the untouched generated steps of the days not yet over, after the settings changed. */
+    public void rebuildUpcomingDays(ReminderSettings settings) {
+        Long puppyId = settings.getPuppyId();
         LocalDate today = LocalDate.now(clock);
         for (LocalDate date : stepRepository.findPlannedDays(puppyId, today)) {
             List<DayStep> existing = stepRepository.findByPuppyIdAndDateOrderByPlannedTimeAscIdAsc(puppyId, date);
@@ -132,7 +102,6 @@ public class DayService {
                             && step.getPlannedTime().equals(candidate.getPlannedTime())))
                     .toList());
         }
-        return ReminderSettingsBody.from(settings);
     }
 
     private void planIfNeeded(Long puppyId, LocalDate date) {
