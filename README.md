@@ -36,7 +36,7 @@ docker compose up -d db
 ./mvnw spring-boot:run
 ```
 
-En production, définir `DB_PASSWORD` (avant la première création de la base) et `APP_CORS_ORIGINS`, par exemple dans un fichier `.env` à côté de `compose.yaml`.
+En production, définir `DB_PASSWORD` (avant la première création de la base) et `APP_CORS_ORIGINS`, par exemple dans un fichier `.env` à côté de `docker-compose.yml`.
 
 Tests (Docker requis, via Testcontainers) :
 
