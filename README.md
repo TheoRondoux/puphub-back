@@ -6,7 +6,7 @@ Java 25, Spring Boot 4, Lombok, Flyway, PostgreSQL.
 
 ## Architecture
 
-MVC en couches, sous `src/main/java/com/puphub/backend` :
+MVC en couches, sous `src/main/java/fr/thrx/puphub` :
 
 | Package | Rôle |
 | --- | --- |

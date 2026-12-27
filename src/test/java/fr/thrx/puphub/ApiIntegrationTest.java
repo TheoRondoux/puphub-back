@@ -1,0 +1,213 @@
+package fr.thrx.puphub;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import({TestcontainersConfiguration.class, ApiIntegrationTest.FixedClock.class})
+class ApiIntegrationTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock testClock() {
+            // Sunday 27 December 2026, 13:00 in Paris, as in the mockups.
+            return Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneId.of("Europe/Paris"));
+        }
+    }
+
+    @Autowired
+    private MockMvc anonymousMvc;
+
+    @Autowired
+    private WebApplicationContext context;
+
+    /** Sends the authentication header of a fresh account with every request. */
+    private MockMvc mockMvc;
+
+    private String base;
+
+    @BeforeEach
+    void createPuppy() throws Exception {
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .defaultRequest(get("/").header("Remote-User", "user-" + UUID.randomUUID()))
+                .build();
+        String body = send(post("/api/v1/puppies"), """
+                {"name":"Milo","birthDate":"2026-08-14","arrivalDate":"2026-10-14"}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.age.months").value(4))
+                .andExpect(jsonPath("$.age.days").value(13))
+                .andReturn().getResponse().getContentAsString();
+        base = "/api/v1/puppies/" + JsonPath.<Integer>read(body, "$.id");
+    }
+
+    @Test
+    void dayIsGeneratedFromRemindersAndWalkTicksItsStep() throws Exception {
+        mockMvc.perform(get(base + "/days/2026-12-27"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCount").value(9))
+                .andExpect(jsonPath("$.doneCount").value(0));
+
+        send(post(base + "/walks"), """
+                {"startedAt":"2026-12-27T12:40:00","durationMinutes":30,"location":"Parc des Berges"}""")
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get(base + "/days/2026-12-27"))
+                .andExpect(jsonPath("$.doneCount").value(1));
+
+        String step = """
+                {"title":"Exercice","category":"EXERCISE","status":"TODO","plannedTime":"10:00"}""";
+        String added = send(post(base + "/days/2026-12-28/steps"), step)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String stepPath = base + "/days/steps/" + JsonPath.<Integer>read(added, "$.id");
+        send(put(stepPath), step.replace("TODO", "DONE")).andExpect(jsonPath("$.status").value("DONE"));
+        mockMvc.perform(delete(stepPath)).andExpect(status().isNoContent());
+
+        send(put(base + "/reminder-settings"), """
+                {"walkTimes":["09:00"],"mealTimes":[],"walkReminderEnabled":true,"walkReminderMinutesBefore":10,
+                 "mealReminderEnabled":false,"solitudeReminderEnabled":true,"solitudeTime":"16:00",
+                 "quietHoursEnabled":true,"quietStart":"22:00","quietEnd":"07:00"}""")
+                .andExpect(status().isOk());
+
+        // The done walk is kept; only pending generated steps are rebuilt.
+        mockMvc.perform(get(base + "/days/2026-12-27"))
+                .andExpect(jsonPath("$.totalCount").value(3))
+                .andExpect(jsonPath("$.doneCount").value(1));
+        mockMvc.perform(get(base + "/days/2026-12-26"))
+                .andExpect(jsonPath("$.totalCount").value(0));
+    }
+
+    @Test
+    void streaksAndTrainingUnlockAchievements() throws Exception {
+        for (int day = 19; day <= 26; day++) {
+            send(post(base + "/needs"), """
+                    {"type":"PEE","occurredAt":"2026-12-%dT08:00:00","outdoor":true}"""
+                    .formatted(day)).andExpect(status().isCreated());
+        }
+        send(post(base + "/exercises"), """
+                {"aloneMinutes":36,"success":true}""").andExpect(status().isCreated());
+
+        mockMvc.perform(get(base + "/achievements"))
+                .andExpect(jsonPath("$.totalCount").value(11))
+                .andExpect(jsonPath("$.unlockedCount").value(3))
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_60')].progressPercent").value(60))
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_120')].status").value("LOCKED"));
+
+        send(post(base + "/achievements/ALONE_30/acknowledge"), null).andExpect(status().isNoContent());
+        mockMvc.perform(get(base + "/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.newAchievements.length()").value(2))
+                .andExpect(jsonPath("$.solitude.reachedMinutes").value(30))
+                .andExpect(jsonPath("$.solitude.nextMinutes").value(60))
+                .andExpect(jsonPath("$.cleanliness.dryNightsLastWeek").value(7));
+
+        // An accident breaks the current streak but keeps what was already earned.
+        send(post(base + "/needs"), """
+                {"type":"PEE","occurredAt":"2026-12-27T10:00:00","outdoor":false}""");
+        mockMvc.perform(get(base + "/achievements"))
+                .andExpect(jsonPath("$.unlockedCount").value(3));
+    }
+
+    @Test
+    void otherResourcesWorkAndAreScopedToTheirPuppy() throws Exception {
+        String body = send(post(base + "/checklist"), """
+                {"label":"Panier","checked":false}""")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int itemId = JsonPath.read(body, "$.id");
+        send(put(base + "/checklist/" + itemId), """
+                {"label":"Panier","checked":true}""").andExpect(jsonPath("$.checked").value(true));
+        mockMvc.perform(delete("/api/v1/puppies/999999/checklist/" + itemId)).andExpect(status().isNotFound());
+
+        send(put(base + "/goals"), """
+                {"nightStreakGoal":5,"dayStreakGoal":6}""").andExpect(status().isOk());
+        mockMvc.perform(get(base + "/goals"))
+                .andExpect(jsonPath("$.nightStreakGoal").value(5))
+                .andExpect(jsonPath("$.dayStreakGoal").value(6));
+
+        mockMvc.perform(get(base + "/commands")).andExpect(jsonPath("$.length()").value(6));
+        send(post(base + "/commands"), """
+                {"name":"assis"}""").andExpect(status().isConflict());
+        send(post(base + "/exercises"), """
+                {"success":true}""").andExpect(status().isBadRequest());
+
+        mockMvc.perform(multipart(HttpMethod.PUT, base + "/photo")
+                        .file(new MockMultipartFile("file", "milo.png", "image/png", new byte[] {1, 2, 3})))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(base + "/photo")).andExpect(status().isOk());
+
+        mockMvc.perform(delete(base)).andExpect(status().isNoContent());
+        mockMvc.perform(get(base)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void accountsOnlyReachTheirOwnSinglePuppy() throws Exception {
+        String puppy = """
+                {"name":"Rex","birthDate":"2026-08-14"}""";
+        anonymousMvc.perform(get(base)).andExpect(status().isUnauthorized());
+        anonymousMvc.perform(get(base).header("Remote-User", " ")).andExpect(status().isUnauthorized());
+
+        send(post("/api/v1/puppies"), puppy).andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/puppies")).andExpect(jsonPath("$.name").value("Milo"));
+
+        String stranger = "stranger-" + UUID.randomUUID();
+        anonymousMvc.perform(get("/api/v1/puppies").header("Remote-User", stranger))
+                .andExpect(status().isNotFound());
+        for (String path : new String[] {"", "/photo", "/dashboard", "/needs", "/walks", "/exercises", "/commands",
+                "/solitude-steps", "/days/2026-12-27", "/reminder-settings", "/achievements", "/goals",
+                "/checklist"}) {
+            anonymousMvc.perform(get(base + path).header("Remote-User", stranger))
+                    .andExpect(status().isForbidden());
+        }
+        anonymousMvc.perform(delete(base).header("Remote-User", stranger)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/puppies/999999")).andExpect(status().isNotFound());
+        mockMvc.perform(get(base)).andExpect(status().isOk());
+
+        // Preflight requests carry no credentials and must still succeed.
+        anonymousMvc.perform(options(base)
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String json) throws Exception {
+        if (json != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(json);
+        }
+        return mockMvc.perform(request);
+    }
+}
