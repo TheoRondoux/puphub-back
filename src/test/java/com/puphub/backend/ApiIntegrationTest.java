@@ -129,6 +129,12 @@ class ApiIntegrationTest {
                 {"label":"Panier","checked":true}""").andExpect(jsonPath("$.checked").value(true));
         mockMvc.perform(delete("/api/v1/puppies/999999/checklist/" + itemId)).andExpect(status().isNotFound());
 
+        send(put(base + "/goals"), """
+                {"nightStreakGoal":5,"dayStreakGoal":6}""").andExpect(status().isOk());
+        mockMvc.perform(get(base + "/goals"))
+                .andExpect(jsonPath("$.nightStreakGoal").value(5))
+                .andExpect(jsonPath("$.dayStreakGoal").value(6));
+
         mockMvc.perform(get(base + "/commands")).andExpect(jsonPath("$.length()").value(6));
         send(post(base + "/commands"), """
                 {"name":"assis"}""").andExpect(status().isConflict());
