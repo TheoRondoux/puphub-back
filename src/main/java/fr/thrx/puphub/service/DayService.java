@@ -4,6 +4,7 @@ import fr.thrx.puphub.dto.DayResponse;
 import fr.thrx.puphub.dto.DayStepRequest;
 import fr.thrx.puphub.dto.DayStepResponse;
 import fr.thrx.puphub.exception.NotFoundException;
+import fr.thrx.puphub.mapper.DayStepMapper;
 import fr.thrx.puphub.model.DayPlan;
 import fr.thrx.puphub.model.DayStep;
 import fr.thrx.puphub.model.ReminderSettings;
@@ -35,6 +36,7 @@ public class DayService {
 
     private static final Duration WALK_MATCH_WINDOW = Duration.ofMinutes(90);
 
+    private final DayStepMapper dayStepMapper;
     private final DayStepRepository stepRepository;
     private final DayPlanRepository dayPlanRepository;
     private final ReminderSettingsRepository settingsRepository;
@@ -46,7 +48,7 @@ public class DayService {
         puppyService.requireExists(puppyId);
         planIfNeeded(puppyId, date);
         List<DayStepResponse> steps = stepRepository.findByPuppyIdAndDateOrderByPlannedTimeAscIdAsc(puppyId, date)
-                .stream().map(DayStepResponse::from).toList();
+                .stream().map(dayStepMapper::toResponse).toList();
         long done = steps.stream().filter(step -> step.status() == StepStatus.DONE).count();
         return new DayResponse(date, done, steps.size(), steps);
     }
@@ -57,14 +59,14 @@ public class DayService {
         DayStep step = new DayStep();
         step.setPuppyId(puppyId);
         step.setDate(date);
-        apply(step, request);
-        return DayStepResponse.from(stepRepository.save(step));
+        dayStepMapper.update(request, step);
+        return dayStepMapper.toResponse(stepRepository.save(step));
     }
 
     public DayStepResponse updateStep(Long puppyId, Long stepId, DayStepRequest request) {
         DayStep step = find(puppyId, stepId);
-        apply(step, request);
-        return DayStepResponse.from(step);
+        dayStepMapper.update(request, step);
+        return dayStepMapper.toResponse(step);
     }
 
     public void deleteStep(Long puppyId, Long stepId) {
@@ -163,16 +165,5 @@ public class DayService {
 
     private ReminderSettings findSettings(Long puppyId) {
         return settingsRepository.findById(puppyId).orElseThrow(() -> new NotFoundException("Puppy"));
-    }
-
-    private void apply(DayStep step, DayStepRequest request) {
-        step.setTitleCode(request.titleCode());
-        step.setTitle(request.title() == null || request.title().isBlank() ? null : request.title().strip());
-        step.setCategory(request.category());
-        step.setStatus(request.status());
-        step.setPlannedTime(request.plannedTime());
-        step.setActualTime(request.actualTime());
-        step.setLocation(request.location());
-        step.setNote(request.note());
     }
 }

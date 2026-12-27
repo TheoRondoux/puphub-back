@@ -4,6 +4,7 @@ import fr.thrx.puphub.dto.DateRange;
 import fr.thrx.puphub.dto.NeedRequest;
 import fr.thrx.puphub.dto.NeedResponse;
 import fr.thrx.puphub.exception.NotFoundException;
+import fr.thrx.puphub.mapper.NeedMapper;
 import fr.thrx.puphub.model.Need;
 import fr.thrx.puphub.repository.NeedRepository;
 import java.time.Clock;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class NeedService {
 
+    private final NeedMapper needMapper;
     private final NeedRepository needRepository;
     private final PuppyService puppyService;
     private final AchievementService achievementService;
@@ -30,24 +32,24 @@ public class NeedService {
         return needRepository
                 .findByPuppyIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
                         puppyId, range.start(), range.endExclusive())
-                .stream().map(NeedResponse::from).toList();
+                .stream().map(needMapper::toResponse).toList();
     }
 
     public NeedResponse create(Long puppyId, NeedRequest request) {
         puppyService.requireExists(puppyId);
         Need need = new Need();
         need.setPuppyId(puppyId);
-        apply(need, request);
+        needMapper.update(request, need);
         needRepository.save(need);
         achievementService.evaluate(puppyId);
-        return NeedResponse.from(need);
+        return needMapper.toResponse(need);
     }
 
     public NeedResponse update(Long puppyId, Long needId, NeedRequest request) {
         Need need = find(puppyId, needId);
-        apply(need, request);
+        needMapper.update(request, need);
         achievementService.evaluate(puppyId);
-        return NeedResponse.from(need);
+        return needMapper.toResponse(need);
     }
 
     public void delete(Long puppyId, Long needId) {
@@ -56,13 +58,5 @@ public class NeedService {
 
     private Need find(Long puppyId, Long needId) {
         return needRepository.findByIdAndPuppyId(needId, puppyId).orElseThrow(() -> new NotFoundException("Need"));
-    }
-
-    private void apply(Need need, NeedRequest request) {
-        need.setType(request.type());
-        need.setOccurredAt(request.occurredAt());
-        need.setOutdoor(request.outdoor());
-        need.setLocation(request.location());
-        need.setNote(request.note());
     }
 }

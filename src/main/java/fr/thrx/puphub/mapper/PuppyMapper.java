@@ -1,0 +1,21 @@
+package fr.thrx.puphub.mapper;
+
+import fr.thrx.puphub.dto.PuppyRequest;
+import fr.thrx.puphub.dto.PuppyResponse;
+import fr.thrx.puphub.model.Puppy;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+
+@Mapper(uses = TextMapping.class)
+public interface PuppyMapper {
+
+    PuppyResponse toResponse(Puppy puppy, PuppyResponse.Age age, boolean hasPhoto);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "owner", ignore = true)
+    @Mapping(target = "nightStreakGoal", ignore = true)
+    @Mapping(target = "dayStreakGoal", ignore = true)
+    @Mapping(target = "name", qualifiedByName = "strip")
+    void update(PuppyRequest request, @MappingTarget Puppy puppy);
+}

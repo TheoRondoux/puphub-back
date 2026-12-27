@@ -15,6 +15,7 @@ MVC en couches, sous `src/main/java/fr/thrx/puphub` :
 | `repository` | Accès aux données (Spring Data JPA) |
 | `model` | Entités et énumérations |
 | `dto` | Corps des requêtes et des réponses (la vue, en JSON) |
+| `mapper` | Conversions entre entités et DTO (MapStruct) |
 | `config`, `exception` | Configuration et gestion des erreurs |
 
 ## Lancer

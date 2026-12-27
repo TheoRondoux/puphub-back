@@ -3,6 +3,7 @@ package fr.thrx.puphub.service;
 import fr.thrx.puphub.dto.PuppyRequest;
 import fr.thrx.puphub.dto.PuppyResponse;
 import fr.thrx.puphub.exception.NotFoundException;
+import fr.thrx.puphub.mapper.PuppyMapper;
 import fr.thrx.puphub.model.Puppy;
 import fr.thrx.puphub.model.PuppyPhoto;
 import fr.thrx.puphub.repository.PuppyPhotoRepository;
@@ -10,6 +11,7 @@ import fr.thrx.puphub.repository.PuppyRepository;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -26,6 +28,7 @@ public class PuppyService {
 
     private static final List<String> PHOTO_TYPES = List.of("image/jpeg", "image/png", "image/webp");
 
+    private final PuppyMapper puppyMapper;
     private final PuppyRepository puppyRepository;
     private final PuppyPhotoRepository photoRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -65,7 +68,7 @@ public class PuppyService {
         }
         Puppy puppy = new Puppy();
         puppy.setOwner(owner);
-        apply(puppy, request);
+        puppyMapper.update(request, puppy);
         puppyRepository.saveAndFlush(puppy);
         eventPublisher.publishEvent(new PuppyCreatedEvent(puppy.getId()));
         return toResponse(puppy);
@@ -73,7 +76,7 @@ public class PuppyService {
 
     public PuppyResponse update(Long puppyId, PuppyRequest request) {
         Puppy puppy = get(puppyId);
-        apply(puppy, request);
+        puppyMapper.update(request, puppy);
         return toResponse(puppy);
     }
 
@@ -95,13 +98,8 @@ public class PuppyService {
     }
 
     public PuppyResponse toResponse(Puppy puppy) {
-        return PuppyResponse.from(puppy, LocalDate.now(clock), photoRepository.existsById(puppy.getId()));
-    }
-
-    private void apply(Puppy puppy, PuppyRequest request) {
-        puppy.setName(request.name().strip());
-        puppy.setBirthDate(request.birthDate());
-        puppy.setAgeAtArrivalMonths(request.ageAtArrivalMonths());
-        puppy.setArrivalDate(request.arrivalDate());
+        Period period = Period.between(puppy.effectiveBirthDate(), LocalDate.now(clock));
+        PuppyResponse.Age age = new PuppyResponse.Age((int) period.toTotalMonths(), period.getDays());
+        return puppyMapper.toResponse(puppy, age, photoRepository.existsById(puppy.getId()));
     }
 }

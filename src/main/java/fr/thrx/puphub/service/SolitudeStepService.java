@@ -3,6 +3,7 @@ package fr.thrx.puphub.service;
 import fr.thrx.puphub.dto.SolitudeStepRequest;
 import fr.thrx.puphub.dto.SolitudeStepResponse;
 import fr.thrx.puphub.exception.NotFoundException;
+import fr.thrx.puphub.mapper.SolitudeStepMapper;
 import fr.thrx.puphub.model.ExerciseSession;
 import fr.thrx.puphub.model.SolitudeStep;
 import fr.thrx.puphub.repository.ExerciseSessionRepository;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SolitudeStepService {
 
+    private final SolitudeStepMapper solitudeStepMapper;
     private final SolitudeStepRepository solitudeStepRepository;
     private final ExerciseSessionRepository sessionRepository;
     private final PuppyService puppyService;
@@ -28,14 +30,14 @@ public class SolitudeStepService {
                 .mapToInt(ExerciseSession::getAloneMinutes)
                 .max().orElse(0);
         return solitudeStepRepository.findByPuppyIdOrderByMinutes(puppyId).stream()
-                .map(step -> new SolitudeStepResponse(step.getId(), step.getMinutes(), best >= step.getMinutes()))
+                .map(step -> solitudeStepMapper.toResponse(step, best >= step.getMinutes()))
                 .toList();
     }
 
     public SolitudeStepResponse create(Long puppyId, SolitudeStepRequest request) {
         puppyService.requireExists(puppyId);
         SolitudeStep step = solitudeStepRepository.saveAndFlush(new SolitudeStep(puppyId, request.minutes()));
-        return new SolitudeStepResponse(step.getId(), step.getMinutes(), false);
+        return solitudeStepMapper.toResponse(step, false);
     }
 
     public void delete(Long puppyId, Long stepId) {

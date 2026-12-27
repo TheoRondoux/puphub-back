@@ -4,6 +4,7 @@ import fr.thrx.puphub.dto.DateRange;
 import fr.thrx.puphub.dto.WalkRequest;
 import fr.thrx.puphub.dto.WalkResponse;
 import fr.thrx.puphub.exception.NotFoundException;
+import fr.thrx.puphub.mapper.WalkMapper;
 import fr.thrx.puphub.model.Walk;
 import fr.thrx.puphub.repository.WalkRepository;
 import java.time.Clock;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class WalkService {
 
+    private final WalkMapper walkMapper;
     private final WalkRepository walkRepository;
     private final PuppyService puppyService;
     private final DayService dayService;
@@ -30,23 +32,23 @@ public class WalkService {
         return walkRepository
                 .findByPuppyIdAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtDesc(
                         puppyId, range.start(), range.endExclusive())
-                .stream().map(WalkResponse::from).toList();
+                .stream().map(walkMapper::toResponse).toList();
     }
 
     public WalkResponse create(Long puppyId, WalkRequest request) {
         puppyService.requireExists(puppyId);
         Walk walk = new Walk();
         walk.setPuppyId(puppyId);
-        apply(walk, request);
+        walkMapper.update(request, walk);
         walkRepository.save(walk);
         dayService.completeWalkStep(puppyId, walk.getStartedAt(), walk.getLocation());
-        return WalkResponse.from(walk);
+        return walkMapper.toResponse(walk);
     }
 
     public WalkResponse update(Long puppyId, Long walkId, WalkRequest request) {
         Walk walk = find(puppyId, walkId);
-        apply(walk, request);
-        return WalkResponse.from(walk);
+        walkMapper.update(request, walk);
+        return walkMapper.toResponse(walk);
     }
 
     public void delete(Long puppyId, Long walkId) {
@@ -55,12 +57,5 @@ public class WalkService {
 
     private Walk find(Long puppyId, Long walkId) {
         return walkRepository.findByIdAndPuppyId(walkId, puppyId).orElseThrow(() -> new NotFoundException("Walk"));
-    }
-
-    private void apply(Walk walk, WalkRequest request) {
-        walk.setStartedAt(request.startedAt());
-        walk.setDurationMinutes(request.durationMinutes());
-        walk.setLocation(request.location());
-        walk.setNote(request.note());
     }
 }

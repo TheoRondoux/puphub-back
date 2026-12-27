@@ -4,6 +4,7 @@ import fr.thrx.puphub.dto.DateRange;
 import fr.thrx.puphub.dto.ExerciseRequest;
 import fr.thrx.puphub.dto.ExerciseResponse;
 import fr.thrx.puphub.exception.NotFoundException;
+import fr.thrx.puphub.mapper.ExerciseMapper;
 import fr.thrx.puphub.model.Command;
 import fr.thrx.puphub.model.ExerciseSession;
 import fr.thrx.puphub.repository.CommandRepository;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ExerciseService {
 
+    private final ExerciseMapper exerciseMapper;
     private final CommandRepository commandRepository;
     private final ExerciseSessionRepository sessionRepository;
     private final PuppyService puppyService;
@@ -42,7 +44,7 @@ public class ExerciseService {
                 .findByPuppyIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDesc(
                         puppyId, range.start(), range.endExclusive())
                 .stream()
-                .map(session -> toResponse(session, names.get(session.getCommandId())))
+                .map(session -> exerciseMapper.toResponse(session, names.get(session.getCommandId())))
                 .toList();
     }
 
@@ -51,27 +53,17 @@ public class ExerciseService {
         String commandName = request.commandId() == null
                 ? null
                 : commandService.get(puppyId, request.commandId()).getName();
-        ExerciseSession session = new ExerciseSession();
-        session.setPuppyId(puppyId);
-        session.setCommandId(request.commandId());
-        session.setAloneMinutes(request.aloneMinutes());
-        session.setSuccess(request.success());
-        session.setOccurredAt(request.occurredAt() != null
-                ? request.occurredAt()
-                : LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
-        session.setNote(request.note());
+        ExerciseSession session = exerciseMapper.toSession(request, puppyId);
+        if (session.getOccurredAt() == null) {
+            session.setOccurredAt(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+        }
         sessionRepository.save(session);
         achievementService.evaluate(puppyId);
-        return toResponse(session, commandName);
+        return exerciseMapper.toResponse(session, commandName);
     }
 
     public void delete(Long puppyId, Long exerciseId) {
         sessionRepository.delete(sessionRepository.findByIdAndPuppyId(exerciseId, puppyId)
                 .orElseThrow(() -> new NotFoundException("Exercise")));
-    }
-
-    private ExerciseResponse toResponse(ExerciseSession session, String commandName) {
-        return new ExerciseResponse(session.getId(), session.getCommandId(), commandName, session.getAloneMinutes(),
-                session.isSuccess(), session.getOccurredAt(), session.getNote());
     }
 }

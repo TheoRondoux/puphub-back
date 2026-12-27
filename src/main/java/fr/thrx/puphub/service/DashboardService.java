@@ -5,6 +5,8 @@ import fr.thrx.puphub.dto.DashboardResponse;
 import fr.thrx.puphub.dto.DayStepResponse;
 import fr.thrx.puphub.dto.NeedResponse;
 import fr.thrx.puphub.dto.WalkResponse;
+import fr.thrx.puphub.mapper.NeedMapper;
+import fr.thrx.puphub.mapper.WalkMapper;
 import fr.thrx.puphub.model.AchievementCategory;
 import fr.thrx.puphub.model.AchievementStatus;
 import fr.thrx.puphub.model.Need;
@@ -27,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class DashboardService {
 
+    private final WalkMapper walkMapper;
+    private final NeedMapper needMapper;
     private final PuppyService puppyService;
     private final NeedRepository needRepository;
     private final WalkRepository walkRepository;
@@ -79,8 +83,8 @@ public class DashboardService {
                 new DashboardResponse.Solitude(reached, next),
                 upcoming,
                 needRepository.findTop3ByPuppyIdOrderByOccurredAtDesc(puppyId).stream()
-                        .map(NeedResponse::from).toList(),
-                walkRepository.findFirstByPuppyIdOrderByStartedAtDesc(puppyId).map(WalkResponse::from).orElse(null),
+                        .map(needMapper::toResponse).toList(),
+                walkRepository.findFirstByPuppyIdOrderByStartedAtDesc(puppyId).map(walkMapper::toResponse).orElse(null),
                 achievements,
                 achievements.stream()
                         .filter(achievement -> achievement.status() == AchievementStatus.UNLOCKED

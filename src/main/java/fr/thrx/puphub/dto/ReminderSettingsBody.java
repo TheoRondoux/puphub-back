@@ -1,13 +1,11 @@
 package fr.thrx.puphub.dto;
 
-import fr.thrx.puphub.model.ReminderSettings;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalTime;
 import java.util.Set;
-import java.util.TreeSet;
 
 /** Both the request and the response of the reminder settings endpoint. */
 public record ReminderSettingsBody(
@@ -21,11 +19,4 @@ public record ReminderSettingsBody(
         @NotNull Boolean quietHoursEnabled,
         @NotNull LocalTime quietStart,
         @NotNull LocalTime quietEnd) {
-
-    public static ReminderSettingsBody from(ReminderSettings settings) {
-        return new ReminderSettingsBody(new TreeSet<>(settings.getWalkTimes()), new TreeSet<>(settings.getMealTimes()),
-                settings.isWalkReminderEnabled(), settings.getWalkReminderMinutesBefore(),
-                settings.isMealReminderEnabled(), settings.isSolitudeReminderEnabled(), settings.getSolitudeTime(),
-                settings.isQuietHoursEnabled(), settings.getQuietStart(), settings.getQuietEnd());
-    }
 }

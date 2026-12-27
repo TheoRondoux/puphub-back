@@ -3,6 +3,7 @@ package fr.thrx.puphub.service;
 import fr.thrx.puphub.dto.CommandRequest;
 import fr.thrx.puphub.dto.CommandResponse;
 import fr.thrx.puphub.exception.NotFoundException;
+import fr.thrx.puphub.mapper.CommandMapper;
 import fr.thrx.puphub.model.Command;
 import fr.thrx.puphub.model.ExerciseSession;
 import fr.thrx.puphub.repository.CommandRepository;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CommandService {
 
+    private final CommandMapper commandMapper;
     private final CommandRepository commandRepository;
     private final ExerciseSessionRepository sessionRepository;
     private final PuppyService puppyService;
@@ -25,7 +27,7 @@ public class CommandService {
         puppyService.requireExists(puppyId);
         List<ExerciseSession> sessions = sessionRepository.findByPuppyIdOrderByOccurredAtDescIdDesc(puppyId);
         return commandRepository.findByPuppyIdAndArchivedFalseOrderById(puppyId).stream()
-                .map(command -> new CommandResponse(command.getId(), command.getName(),
+                .map(command -> commandMapper.toResponse(command,
                         ExerciseRules.recentSuccesses(sessions, command.getId()),
                         ExerciseRules.recentAttempts(sessions, command.getId())))
                 .toList();
@@ -34,7 +36,7 @@ public class CommandService {
     public CommandResponse create(Long puppyId, CommandRequest request) {
         puppyService.requireExists(puppyId);
         Command command = commandRepository.saveAndFlush(new Command(puppyId, request.name().strip(), true));
-        return new CommandResponse(command.getId(), command.getName(), 0, 0);
+        return commandMapper.toResponse(command, 0, 0);
     }
 
     public void delete(Long puppyId, Long commandId) {

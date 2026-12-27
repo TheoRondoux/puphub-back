@@ -2,6 +2,7 @@ package fr.thrx.puphub.service;
 
 import fr.thrx.puphub.dto.ReminderSettingsBody;
 import fr.thrx.puphub.exception.NotFoundException;
+import fr.thrx.puphub.mapper.ReminderSettingsMapper;
 import fr.thrx.puphub.model.ReminderSettings;
 import fr.thrx.puphub.repository.ReminderSettingsRepository;
 import java.time.LocalTime;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ReminderSettingsService {
 
+    private final ReminderSettingsMapper reminderSettingsMapper;
     private final ReminderSettingsRepository settingsRepository;
     private final DayService dayService;
 
@@ -31,27 +33,16 @@ public class ReminderSettingsService {
 
     @Transactional(readOnly = true)
     public ReminderSettingsBody get(Long puppyId) {
-        return ReminderSettingsBody.from(findSettings(puppyId));
+        return reminderSettingsMapper.toBody(findSettings(puppyId));
     }
 
     /** Saves the settings, then brings the upcoming days in line with them. */
     public ReminderSettingsBody update(Long puppyId, ReminderSettingsBody body) {
         ReminderSettings settings = findSettings(puppyId);
-        settings.getWalkTimes().clear();
-        settings.getWalkTimes().addAll(body.walkTimes());
-        settings.getMealTimes().clear();
-        settings.getMealTimes().addAll(body.mealTimes());
-        settings.setWalkReminderEnabled(body.walkReminderEnabled());
-        settings.setWalkReminderMinutesBefore(body.walkReminderMinutesBefore());
-        settings.setMealReminderEnabled(body.mealReminderEnabled());
-        settings.setSolitudeReminderEnabled(body.solitudeReminderEnabled());
-        settings.setSolitudeTime(body.solitudeTime());
-        settings.setQuietHoursEnabled(body.quietHoursEnabled());
-        settings.setQuietStart(body.quietStart());
-        settings.setQuietEnd(body.quietEnd());
+        reminderSettingsMapper.update(body, settings);
 
         dayService.rebuildUpcomingDays(settings);
-        return ReminderSettingsBody.from(settings);
+        return reminderSettingsMapper.toBody(settings);
     }
 
     private ReminderSettings findSettings(Long puppyId) {

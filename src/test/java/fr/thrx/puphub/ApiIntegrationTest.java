@@ -104,6 +104,18 @@ class ApiIntegrationTest {
                  "quietHoursEnabled":true,"quietStart":"22:00","quietEnd":"07:00"}""")
                 .andExpect(status().isOk());
 
+        mockMvc.perform(get(base + "/reminder-settings"))
+                .andExpect(jsonPath("$.walkTimes.length()").value(1))
+                .andExpect(jsonPath("$.mealTimes.length()").value(0))
+                .andExpect(jsonPath("$.mealReminderEnabled").value(false))
+                .andExpect(jsonPath("$.walkReminderMinutesBefore").value(10));
+        send(put(base), """
+                {"name":"  Rex ","birthDate":"2026-08-14"}""")
+                .andExpect(jsonPath("$.name").value("Rex"));
+        mockMvc.perform(get(base))
+                .andExpect(jsonPath("$.name").value("Rex"))
+                .andExpect(jsonPath("$.arrivalDate").doesNotExist());
+
         // The done walk is kept; only pending generated steps are rebuilt.
         mockMvc.perform(get(base + "/days/2026-12-27"))
                 .andExpect(jsonPath("$.totalCount").value(3))
