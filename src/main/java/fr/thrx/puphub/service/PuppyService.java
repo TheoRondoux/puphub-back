@@ -99,7 +99,6 @@ public class PuppyService {
 
     public PuppyResponse toResponse(Puppy puppy) {
         Period period = Period.between(puppy.effectiveBirthDate(), LocalDate.now(clock));
-        PuppyResponse.Age age = new PuppyResponse.Age((int) period.toTotalMonths(), period.getDays());
-        return puppyMapper.toResponse(puppy, age, photoRepository.existsById(puppy.getId()));
+        return puppyMapper.toResponse(puppy, puppyMapper.toAge(period), photoRepository.existsById(puppy.getId()));
     }
 }

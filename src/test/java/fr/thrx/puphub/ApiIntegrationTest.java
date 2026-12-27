@@ -150,11 +150,23 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.solitude.nextMinutes").value(60))
                 .andExpect(jsonPath("$.cleanliness.dryNightsLastWeek").value(7));
 
+        // With no solitude step left, the object stays in the answer with empty values.
+        String stepList = mockMvc.perform(get(base + "/solitude-steps"))
+                .andReturn().getResponse().getContentAsString();
+        for (Integer stepId : JsonPath.<java.util.List<Integer>>read(stepList, "$[*].id")) {
+            mockMvc.perform(delete(base + "/solitude-steps/" + stepId)).andExpect(status().isNoContent());
+        }
+        mockMvc.perform(get(base + "/dashboard"))
+                .andExpect(jsonPath("$.solitude").isMap())
+                .andExpect(jsonPath("$.cleanliness.totalToday").value(0))
+                .andExpect(jsonPath("$.walks.thisWeek").value(0));
+
         // An accident breaks the current streak but keeps what was already earned.
         send(post(base + "/needs"), """
                 {"type":"PEE","occurredAt":"2026-12-27T10:00:00","outdoor":false}""");
         mockMvc.perform(get(base + "/achievements"))
-                .andExpect(jsonPath("$.unlockedCount").value(3));
+                .andExpect(jsonPath("$.achievements[?(@.code=='HOUSE_TRAINED_DAY')].status").value("UNLOCKED"))
+                .andExpect(jsonPath("$.achievements[?(@.code=='HOUSE_TRAINED_NIGHT')].status").value("UNLOCKED"));
     }
 
     @Test

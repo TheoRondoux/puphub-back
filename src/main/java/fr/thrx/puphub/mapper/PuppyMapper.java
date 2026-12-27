@@ -3,6 +3,7 @@ package fr.thrx.puphub.mapper;
 import fr.thrx.puphub.dto.PuppyRequest;
 import fr.thrx.puphub.dto.PuppyResponse;
 import fr.thrx.puphub.model.Puppy;
+import java.time.Period;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -11,6 +12,9 @@ import org.mapstruct.MappingTarget;
 public interface PuppyMapper {
 
     PuppyResponse toResponse(Puppy puppy, PuppyResponse.Age age, boolean hasPhoto);
+
+    @Mapping(target = "months", expression = "java((int) period.toTotalMonths())")
+    PuppyResponse.Age toAge(Period period);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "owner", ignore = true)

@@ -50,7 +50,7 @@ public class DayService {
         List<DayStepResponse> steps = stepRepository.findByPuppyIdAndDateOrderByPlannedTimeAscIdAsc(puppyId, date)
                 .stream().map(dayStepMapper::toResponse).toList();
         long done = steps.stream().filter(step -> step.status() == StepStatus.DONE).count();
-        return new DayResponse(date, done, steps.size(), steps);
+        return dayStepMapper.toDayResponse(date, done, steps.size(), steps);
     }
 
     public DayStepResponse addStep(Long puppyId, LocalDate date, DayStepRequest request) {

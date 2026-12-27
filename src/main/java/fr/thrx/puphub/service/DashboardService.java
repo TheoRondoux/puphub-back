@@ -5,6 +5,7 @@ import fr.thrx.puphub.dto.DashboardResponse;
 import fr.thrx.puphub.dto.DayStepResponse;
 import fr.thrx.puphub.dto.NeedResponse;
 import fr.thrx.puphub.dto.WalkResponse;
+import fr.thrx.puphub.mapper.DashboardMapper;
 import fr.thrx.puphub.mapper.NeedMapper;
 import fr.thrx.puphub.mapper.WalkMapper;
 import fr.thrx.puphub.model.AchievementCategory;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class DashboardService {
 
+    private final DashboardMapper dashboardMapper;
     private final WalkMapper walkMapper;
     private final NeedMapper needMapper;
     private final PuppyService puppyService;
@@ -69,18 +71,18 @@ public class DashboardService {
                 .map(AchievementResponse::targetMinutes)
                 .findFirst().orElse(null);
 
-        return new DashboardResponse(
+        return dashboardMapper.toResponse(
                 today,
                 puppy,
-                new DashboardResponse.Cleanliness(
+                dashboardMapper.toCleanliness(
                         todayNeeds.stream().filter(Need::isOutdoor).count(),
                         todayNeeds.size(),
                         achievementService.cleanliness(puppyId).dryNightsLastWeek()),
-                new DashboardResponse.Walks(
+                dashboardMapper.toWalks(
                         (int) weekWalks.stream().filter(walk -> walk.getStartedAt().toLocalDate().equals(today)).count(),
                         weekWalks.size(),
                         weekWalks.stream().mapToInt(Walk::getDurationMinutes).sum()),
-                new DashboardResponse.Solitude(reached, next),
+                dashboardMapper.toSolitude(reached, next),
                 upcoming,
                 needRepository.findTop3ByPuppyIdOrderByOccurredAtDesc(puppyId).stream()
                         .map(needMapper::toResponse).toList(),
