@@ -68,7 +68,7 @@ Préfixe : `/api/v1/puppies`. JSON en camelCase, dates `2026-12-27`, heures `16:
 | `GET`, `POST /{id}/commands` ; `DELETE /{id}/commands/{commandId}` | Commandes suivies |
 | `GET`, `POST /{id}/solitude-steps` ; `DELETE /{id}/solitude-steps/{stepId}` | Paliers de solitude |
 | `GET /{id}/days/{date}` ; `POST /{id}/days/{date}/steps` | Ma journée |
-| `PUT`, `DELETE /{id}/steps/{stepId}` | Modifier une étape |
+| `PUT`, `DELETE /{id}/days/steps/{stepId}` | Modifier une étape |
 | `GET`, `PUT /{id}/reminder-settings` | Rappels |
 | `GET /{id}/achievements` ; `POST /{id}/achievements/{code}/acknowledge` | Succès, « Succès débloqué ! » |
 | `GET`, `PUT /{id}/goals` | Objectifs de propreté |

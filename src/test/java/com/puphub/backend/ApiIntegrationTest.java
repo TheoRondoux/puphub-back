@@ -87,6 +87,15 @@ class ApiIntegrationTest {
         mockMvc.perform(get(base + "/days/2026-12-27"))
                 .andExpect(jsonPath("$.doneCount").value(1));
 
+        String step = """
+                {"title":"Exercice","category":"EXERCISE","status":"TODO","plannedTime":"10:00"}""";
+        String added = send(post(base + "/days/2026-12-28/steps"), step)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String stepPath = base + "/days/steps/" + JsonPath.<Integer>read(added, "$.id");
+        send(put(stepPath), step.replace("TODO", "DONE")).andExpect(jsonPath("$.status").value("DONE"));
+        mockMvc.perform(delete(stepPath)).andExpect(status().isNoContent());
+
         send(put(base + "/reminder-settings"), """
                 {"walkTimes":["09:00"],"mealTimes":[],"walkReminderEnabled":true,"walkReminderMinutesBefore":10,
                  "mealReminderEnabled":false,"solitudeReminderEnabled":true,"solitudeTime":"16:00",
