@@ -44,13 +44,25 @@ public class PuppyService {
         }
     }
 
+    /** Answers 404 rather than 403 so that other accounts' puppies cannot be discovered. */
     @Transactional(readOnly = true)
-    public List<PuppyResponse> list() {
-        return puppyRepository.findAll().stream().map(this::toResponse).toList();
+    public void requireOwned(Long puppyId, String owner) {
+        if (!puppyRepository.existsByIdAndOwner(puppyId, owner)) {
+            throw new NotFoundException("Puppy");
+        }
     }
 
-    public PuppyResponse create(PuppyRequest request) {
+    @Transactional(readOnly = true)
+    public List<PuppyResponse> list(String owner) {
+        return puppyRepository.findByOwner(owner).stream().map(this::toResponse).toList();
+    }
+
+    public PuppyResponse create(String owner, PuppyRequest request) {
+        if (puppyRepository.existsByOwner(owner)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This account already has a puppy");
+        }
         Puppy puppy = new Puppy();
+        puppy.setOwner(owner);
         apply(puppy, request);
         puppyRepository.saveAndFlush(puppy);
         eventPublisher.publishEvent(new PuppyCreatedEvent(puppy.getId()));

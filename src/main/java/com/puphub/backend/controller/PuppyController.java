@@ -1,5 +1,6 @@
 package com.puphub.backend.controller;
 
+import com.puphub.backend.config.AuthenticationInterceptor;
 import com.puphub.backend.dto.PuppyRequest;
 import com.puphub.backend.dto.PuppyResponse;
 import com.puphub.backend.service.PuppyService;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -25,14 +27,15 @@ public class PuppyController {
     private final PuppyService puppyService;
 
     @GetMapping
-    List<PuppyResponse> list() {
-        return puppyService.list();
+    List<PuppyResponse> list(@RequestAttribute(AuthenticationInterceptor.USERNAME) String username) {
+        return puppyService.list(username);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    PuppyResponse create(@Valid @RequestBody PuppyRequest request) {
-        return puppyService.create(request);
+    PuppyResponse create(@RequestAttribute(AuthenticationInterceptor.USERNAME) String username,
+                         @Valid @RequestBody PuppyRequest request) {
+        return puppyService.create(username, request);
     }
 
     @GetMapping("/{puppyId}")

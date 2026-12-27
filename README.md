@@ -37,6 +37,22 @@ Variables : `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_TIME_ZONE` (défaut `Europe
 
 Les migrations sont dans `src/main/resources/db/migration`.
 
+## Comptes
+
+L'authentification est faite par Authelia, devant l'API : le reverse proxy transmet l'identifiant du compte dans l'en-tête `Remote-User` (`APP_AUTH_USER_HEADER` pour le changer). Sans lui, l'API répond 401.
+
+- Un compte a au plus un chiot (un second `POST /api/v1/puppies` répond 409).
+- `GET /api/v1/puppies` renvoie le chiot du compte, ou une liste vide.
+- Le chiot d'un autre compte répond 404.
+
+L'API fait confiance à cet en-tête. Elle ne doit être joignable **que** par le proxy, qui doit écraser tout `Remote-User` envoyé par le client. Elle écoute sur `127.0.0.1` par défaut (`SERVER_ADDRESS` pour le changer).
+
+En local, sans Authelia :
+
+```bash
+curl -H 'Remote-User: dev' http://localhost:8080/api/v1/puppies
+```
+
 ## Endpoints
 
 Préfixe : `/api/v1/puppies`. JSON en camelCase, dates `2026-12-27`, heures `16:20`, erreurs au format Problem Details.
@@ -70,5 +86,4 @@ Les listes `needs`, `walks` et `exercises` acceptent `?from=&to=` (30 derniers j
 
 ## Limites actuelles
 
-- Pas d'authentification : toute personne qui atteint l'API peut lire et modifier les données.
 - Les rappels sont enregistrés mais aucune notification n'est envoyée.

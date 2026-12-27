@@ -1,5 +1,7 @@
 CREATE TABLE puppy (
     id                    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    -- Authelia username. Drop the unique constraint to allow several puppies per account.
+    owner                 VARCHAR(255) NOT NULL CONSTRAINT uq_puppy_owner UNIQUE,
     name                  VARCHAR(60) NOT NULL,
     birth_date            DATE,
     age_at_arrival_months INTEGER CHECK (age_at_arrival_months BETWEEN 0 AND 240),

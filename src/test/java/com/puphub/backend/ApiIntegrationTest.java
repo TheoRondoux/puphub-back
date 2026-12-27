@@ -3,8 +3,10 @@ package com.puphub.backend;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -12,6 +14,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +30,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -44,12 +49,21 @@ class ApiIntegrationTest {
     }
 
     @Autowired
+    private MockMvc anonymousMvc;
+
+    @Autowired
+    private WebApplicationContext context;
+
+    /** Sends the authentication header of a fresh account with every request. */
     private MockMvc mockMvc;
 
     private String base;
 
     @BeforeEach
     void createPuppy() throws Exception {
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .defaultRequest(get("/").header("Remote-User", "user-" + UUID.randomUUID()))
+                .build();
         String body = send(post("/api/v1/puppies"), """
                 {"name":"Milo","birthDate":"2026-08-14","arrivalDate":"2026-10-14"}""")
                 .andExpect(status().isCreated())
@@ -148,6 +162,36 @@ class ApiIntegrationTest {
 
         mockMvc.perform(delete(base)).andExpect(status().isNoContent());
         mockMvc.perform(get(base)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void accountsOnlyReachTheirOwnSinglePuppy() throws Exception {
+        String puppy = """
+                {"name":"Rex","birthDate":"2026-08-14"}""";
+        anonymousMvc.perform(get(base)).andExpect(status().isUnauthorized());
+        anonymousMvc.perform(get(base).header("Remote-User", " ")).andExpect(status().isUnauthorized());
+
+        send(post("/api/v1/puppies"), puppy).andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/puppies")).andExpect(jsonPath("$.length()").value(1));
+
+        String stranger = "stranger-" + UUID.randomUUID();
+        anonymousMvc.perform(get("/api/v1/puppies").header("Remote-User", stranger))
+                .andExpect(jsonPath("$.length()").value(0));
+        for (String path : new String[] {"", "/photo", "/dashboard", "/needs", "/walks", "/exercises", "/commands",
+                "/solitude-steps", "/days/2026-12-27", "/reminder-settings", "/achievements", "/goals",
+                "/checklist"}) {
+            anonymousMvc.perform(get(base + path).header("Remote-User", stranger))
+                    .andExpect(status().isNotFound());
+        }
+        anonymousMvc.perform(delete(base).header("Remote-User", stranger)).andExpect(status().isNotFound());
+        mockMvc.perform(get(base)).andExpect(status().isOk());
+
+        // Preflight requests carry no credentials and must still succeed.
+        anonymousMvc.perform(options(base)
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, String json) throws Exception {
