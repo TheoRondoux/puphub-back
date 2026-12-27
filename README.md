@@ -42,8 +42,8 @@ Les migrations sont dans `src/main/resources/db/migration`.
 L'authentification est faite par Authelia, devant l'API : le reverse proxy transmet l'identifiant du compte dans l'en-tête `Remote-User` (`APP_AUTH_USER_HEADER` pour le changer). Sans lui, l'API répond 401.
 
 - Un compte a au plus un chiot (un second `POST /api/v1/puppies` répond 409).
-- `GET /api/v1/puppies` renvoie le chiot du compte, ou une liste vide.
-- Le chiot d'un autre compte répond 404.
+- `GET /api/v1/puppies` renvoie le chiot du compte, ou 404 s'il n'en a pas.
+- Le chiot d'un autre compte répond 403, un chiot inexistant 404.
 
 L'API fait confiance à cet en-tête. Elle ne doit être joignable **que** par le proxy, qui doit écraser tout `Remote-User` envoyé par le client. Elle écoute sur `127.0.0.1` par défaut (`SERVER_ADDRESS` pour le changer).
 

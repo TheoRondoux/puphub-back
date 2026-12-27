@@ -44,17 +44,19 @@ public class PuppyService {
         }
     }
 
-    /** Answers 404 rather than 403 so that other accounts' puppies cannot be discovered. */
+    /** 404 if the puppy does not exist, 403 if it belongs to another account. */
     @Transactional(readOnly = true)
     public void requireOwned(Long puppyId, String owner) {
-        if (!puppyRepository.existsByIdAndOwner(puppyId, owner)) {
-            throw new NotFoundException("Puppy");
+        if (!get(puppyId).getOwner().equals(owner)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This puppy belongs to another account");
         }
     }
 
     @Transactional(readOnly = true)
-    public List<PuppyResponse> list(String owner) {
-        return puppyRepository.findByOwner(owner).stream().map(this::toResponse).toList();
+    public PuppyResponse getByOwner(String owner) {
+        return puppyRepository.findByOwner(owner)
+                .map(this::toResponse)
+                .orElseThrow(() -> new NotFoundException("Puppy"));
     }
 
     public PuppyResponse create(String owner, PuppyRequest request) {

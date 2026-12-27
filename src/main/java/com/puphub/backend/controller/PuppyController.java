@@ -5,7 +5,6 @@ import com.puphub.backend.dto.PuppyRequest;
 import com.puphub.backend.dto.PuppyResponse;
 import com.puphub.backend.service.PuppyService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -27,8 +26,8 @@ public class PuppyController {
     private final PuppyService puppyService;
 
     @GetMapping
-    List<PuppyResponse> list(@RequestAttribute(AuthenticationInterceptor.USERNAME) String username) {
-        return puppyService.list(username);
+    PuppyResponse getOwn(@RequestAttribute(AuthenticationInterceptor.USERNAME) String username) {
+        return puppyService.getByOwner(username);
     }
 
     @PostMapping

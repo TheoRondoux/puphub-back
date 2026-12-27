@@ -172,18 +172,19 @@ class ApiIntegrationTest {
         anonymousMvc.perform(get(base).header("Remote-User", " ")).andExpect(status().isUnauthorized());
 
         send(post("/api/v1/puppies"), puppy).andExpect(status().isConflict());
-        mockMvc.perform(get("/api/v1/puppies")).andExpect(jsonPath("$.length()").value(1));
+        mockMvc.perform(get("/api/v1/puppies")).andExpect(jsonPath("$.name").value("Milo"));
 
         String stranger = "stranger-" + UUID.randomUUID();
         anonymousMvc.perform(get("/api/v1/puppies").header("Remote-User", stranger))
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isNotFound());
         for (String path : new String[] {"", "/photo", "/dashboard", "/needs", "/walks", "/exercises", "/commands",
                 "/solitude-steps", "/days/2026-12-27", "/reminder-settings", "/achievements", "/goals",
                 "/checklist"}) {
             anonymousMvc.perform(get(base + path).header("Remote-User", stranger))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().isForbidden());
         }
-        anonymousMvc.perform(delete(base).header("Remote-User", stranger)).andExpect(status().isNotFound());
+        anonymousMvc.perform(delete(base).header("Remote-User", stranger)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/puppies/999999")).andExpect(status().isNotFound());
         mockMvc.perform(get(base)).andExpect(status().isOk());
 
         // Preflight requests carry no credentials and must still succeed.
