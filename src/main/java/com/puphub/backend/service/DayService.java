@@ -4,10 +4,12 @@ import com.puphub.backend.dto.DayResponse;
 import com.puphub.backend.dto.DayStepRequest;
 import com.puphub.backend.dto.DayStepResponse;
 import com.puphub.backend.exception.NotFoundException;
+import com.puphub.backend.model.DayPlan;
 import com.puphub.backend.model.DayStep;
 import com.puphub.backend.model.ReminderSettings;
 import com.puphub.backend.model.StepCategory;
 import com.puphub.backend.model.StepStatus;
+import com.puphub.backend.repository.DayPlanRepository;
 import com.puphub.backend.repository.DayStepRepository;
 import com.puphub.backend.repository.ReminderSettingsRepository;
 import com.puphub.backend.repository.SolitudeStepRepository;
@@ -33,6 +35,7 @@ public class DayService {
     private static final Duration WALK_MATCH_WINDOW = Duration.ofMinutes(90);
 
     private final DayStepRepository stepRepository;
+    private final DayPlanRepository dayPlanRepository;
     private final ReminderSettingsRepository settingsRepository;
     private final SolitudeStepRepository solitudeStepRepository;
     private final PuppyService puppyService;
@@ -88,7 +91,7 @@ public class DayService {
     public void rebuildUpcomingDays(ReminderSettings settings) {
         Long puppyId = settings.getPuppyId();
         LocalDate today = LocalDate.now(clock);
-        for (LocalDate date : stepRepository.findPlannedDays(puppyId, today)) {
+        for (LocalDate date : plannedDays(puppyId, today)) {
             List<DayStep> existing = stepRepository.findByPuppyIdAndDateOrderByPlannedTimeAscIdAsc(puppyId, date);
             List<DayStep> untouched = existing.stream()
                     .filter(step -> step.isGenerated() && step.getStatus() == StepStatus.TODO)
@@ -104,9 +107,15 @@ public class DayService {
         }
     }
 
+    private List<LocalDate> plannedDays(Long puppyId, LocalDate from) {
+        return dayPlanRepository.findByPuppyIdAndDayGreaterThanEqual(puppyId, from).stream()
+                .map(DayPlan::getDay)
+                .toList();
+    }
+
     private void planIfNeeded(Long puppyId, LocalDate date) {
         // Past days are never filled in after the fact.
-        if (date.isBefore(LocalDate.now(clock)) || stepRepository.claimDay(puppyId, date) == 0) {
+        if (date.isBefore(LocalDate.now(clock)) || dayPlanRepository.claim(puppyId, date) == 0) {
             return;
         }
         stepRepository.saveAll(buildSteps(findSettings(puppyId), date));

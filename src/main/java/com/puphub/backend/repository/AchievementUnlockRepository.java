@@ -13,9 +13,9 @@ public interface AchievementUnlockRepository extends JpaRepository<AchievementUn
 
     /** Safe when two requests unlock the same achievement at once. */
     @Modifying
-    @Query(value = """
-            INSERT INTO achievement_unlock (puppy_id, code, unlocked_on)
-            VALUES (:puppyId, :code, :unlockedOn) ON CONFLICT DO NOTHING
-            """, nativeQuery = true)
+    @Query("""
+            insert into AchievementUnlock (puppyId, code, unlockedOn, acknowledged)
+            values (:puppyId, :code, :unlockedOn, false) on conflict do nothing
+            """)
     void unlock(Long puppyId, String code, LocalDate unlockedOn);
 }
