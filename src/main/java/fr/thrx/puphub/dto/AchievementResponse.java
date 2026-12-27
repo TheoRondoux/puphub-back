@@ -7,10 +7,14 @@ import java.time.LocalDate;
 public record AchievementResponse(
         String code,
         AchievementCategory category,
-        String label,
         AchievementStatus status,
         int progressPercent,
         LocalDate unlockedOn,
-        String requiredLabel,
+        /** Alone time to reach, for solitude achievements only. */
+        Integer targetMinutes,
+        /** Name typed by the user, for obedience achievements only. */
+        String commandName,
+        /** Achievement to unlock first, when the status is LOCKED. */
+        String requiredCode,
         boolean acknowledged) {
 }

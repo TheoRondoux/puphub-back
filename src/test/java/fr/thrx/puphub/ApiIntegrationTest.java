@@ -124,7 +124,9 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.totalCount").value(11))
                 .andExpect(jsonPath("$.unlockedCount").value(3))
                 .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_60')].progressPercent").value(60))
-                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_120')].status").value("LOCKED"));
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_120')].status").value("LOCKED"))
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_120')].targetMinutes").value(120))
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE_120')].requiredCode").value("ALONE_60"));
 
         send(post(base + "/achievements/ALONE_30/acknowledge"), null).andExpect(status().isNoContent());
         mockMvc.perform(get(base + "/dashboard"))

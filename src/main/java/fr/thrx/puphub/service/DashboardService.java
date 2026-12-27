@@ -5,6 +5,7 @@ import fr.thrx.puphub.dto.DashboardResponse;
 import fr.thrx.puphub.dto.DayStepResponse;
 import fr.thrx.puphub.dto.NeedResponse;
 import fr.thrx.puphub.dto.WalkResponse;
+import fr.thrx.puphub.model.AchievementCategory;
 import fr.thrx.puphub.model.AchievementStatus;
 import fr.thrx.puphub.model.Need;
 import fr.thrx.puphub.model.StepStatus;
@@ -53,15 +54,15 @@ public class DashboardService {
 
         List<AchievementResponse> achievements = achievementService.evaluate(puppyId).achievements();
         List<AchievementResponse> solitude = achievements.stream()
-                .filter(achievement -> achievement.code().startsWith("ALONE_"))
+                .filter(achievement -> achievement.category() == AchievementCategory.SOLITUDE)
                 .toList();
         Integer reached = solitude.stream()
                 .filter(achievement -> achievement.status() == AchievementStatus.UNLOCKED)
-                .map(this::minutesOf)
+                .map(AchievementResponse::targetMinutes)
                 .reduce((first, second) -> second).orElse(null);
         Integer next = solitude.stream()
                 .filter(achievement -> achievement.status() != AchievementStatus.UNLOCKED)
-                .map(this::minutesOf)
+                .map(AchievementResponse::targetMinutes)
                 .findFirst().orElse(null);
 
         return new DashboardResponse(
@@ -85,9 +86,5 @@ public class DashboardService {
                         .filter(achievement -> achievement.status() == AchievementStatus.UNLOCKED
                                 && !achievement.acknowledged())
                         .toList());
-    }
-
-    private Integer minutesOf(AchievementResponse achievement) {
-        return Integer.valueOf(achievement.code().substring("ALONE_".length()));
     }
 }
