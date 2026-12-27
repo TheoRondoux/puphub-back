@@ -12,18 +12,18 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/puppies/{puppyId}")
+@RequestMapping("/api/v1/puppies/{puppyId}/achievements")
 @RequiredArgsConstructor
 public class AchievementController {
 
     private final AchievementService achievementService;
 
-    @GetMapping("/achievements")
+    @GetMapping
     AchievementsResponse list(@PathVariable Long puppyId) {
         return achievementService.evaluate(puppyId);
     }
 
-    @PostMapping("/achievements/{code}/acknowledge")
+    @PostMapping("/{code}/acknowledge")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void acknowledge(@PathVariable Long puppyId, @PathVariable String code) {
         achievementService.acknowledge(puppyId, code);

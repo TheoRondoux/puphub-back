@@ -1,11 +1,7 @@
 package com.puphub.backend.controller;
 
-import com.puphub.backend.dto.CommandRequest;
-import com.puphub.backend.dto.CommandResponse;
 import com.puphub.backend.dto.ExerciseRequest;
 import com.puphub.backend.dto.ExerciseResponse;
-import com.puphub.backend.dto.SolitudeStepRequest;
-import com.puphub.backend.dto.SolitudeStepResponse;
 import com.puphub.backend.service.ExerciseService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -23,62 +19,28 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/puppies/{puppyId}")
+@RequestMapping("/api/v1/puppies/{puppyId}/exercises")
 @RequiredArgsConstructor
 public class ExerciseController {
 
     private final ExerciseService exerciseService;
 
-    @GetMapping("/commands")
-    List<CommandResponse> listCommands(@PathVariable Long puppyId) {
-        return exerciseService.listCommands(puppyId);
-    }
-
-    @PostMapping("/commands")
-    @ResponseStatus(HttpStatus.CREATED)
-    CommandResponse createCommand(@PathVariable Long puppyId, @Valid @RequestBody CommandRequest request) {
-        return exerciseService.createCommand(puppyId, request);
-    }
-
-    @DeleteMapping("/commands/{commandId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deleteCommand(@PathVariable Long puppyId, @PathVariable Long commandId) {
-        exerciseService.deleteCommand(puppyId, commandId);
-    }
-
-    @GetMapping("/solitude-steps")
-    List<SolitudeStepResponse> listSteps(@PathVariable Long puppyId) {
-        return exerciseService.listSteps(puppyId);
-    }
-
-    @PostMapping("/solitude-steps")
-    @ResponseStatus(HttpStatus.CREATED)
-    SolitudeStepResponse createStep(@PathVariable Long puppyId, @Valid @RequestBody SolitudeStepRequest request) {
-        return exerciseService.createStep(puppyId, request);
-    }
-
-    @DeleteMapping("/solitude-steps/{stepId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deleteStep(@PathVariable Long puppyId, @PathVariable Long stepId) {
-        exerciseService.deleteStep(puppyId, stepId);
-    }
-
-    @GetMapping("/exercises")
-    List<ExerciseResponse> listSessions(@PathVariable Long puppyId,
+    @GetMapping
+    List<ExerciseResponse> list(@PathVariable Long puppyId,
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to) {
         return exerciseService.listSessions(puppyId, from, to);
     }
 
-    @PostMapping("/exercises")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ExerciseResponse createSession(@PathVariable Long puppyId, @Valid @RequestBody ExerciseRequest request) {
+    ExerciseResponse create(@PathVariable Long puppyId, @Valid @RequestBody ExerciseRequest request) {
         return exerciseService.createSession(puppyId, request);
     }
 
-    @DeleteMapping("/exercises/{exerciseId}")
+    @DeleteMapping("/{exerciseId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deleteSession(@PathVariable Long puppyId, @PathVariable Long exerciseId) {
+    void delete(@PathVariable Long puppyId, @PathVariable Long exerciseId) {
         exerciseService.deleteSession(puppyId, exerciseId);
     }
 }
