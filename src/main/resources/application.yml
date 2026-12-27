@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: puphub-back
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/puphub}
+    username: ${DB_USER:puphub}
+    password: ${DB_PASSWORD:puphub}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+app:
+  # Zone used to decide what "today" is and when a night starts and ends.
+  time-zone: ${APP_TIME_ZONE:Europe/Paris}
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:http://localhost:3000,http://localhost:5173}

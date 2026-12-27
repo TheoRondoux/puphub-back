@@ -1,0 +1,61 @@
+# puphub-back
+
+API de PupHub, l'application de suivi de l'apprentissage du chiot.
+
+Java 25, Spring Boot 4, Lombok, Flyway, PostgreSQL.
+
+## Lancer
+
+```bash
+docker compose up -d
+```
+
+```bash
+./mvnw spring-boot:run
+```
+
+Tests (Docker requis, via Testcontainers) :
+
+```bash
+./mvnw verify
+```
+
+Variables : `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_TIME_ZONE` (défaut `Europe/Paris`), `APP_CORS_ORIGINS`.
+
+Les migrations sont dans `src/main/resources/db/migration`.
+
+## Endpoints
+
+Préfixe : `/api/v1/puppies`. JSON en camelCase, dates `2026-12-27`, heures `16:20`, erreurs au format Problem Details.
+
+| Méthode et chemin | Écran |
+| --- | --- |
+| `GET`, `POST /` ; `GET`, `PUT`, `DELETE /{id}` | Profil du chiot |
+| `GET`, `PUT /{id}/photo` (multipart, champ `file`) | Profil du chiot |
+| `GET /{id}/dashboard` | Tableau de bord, accueil mobile |
+| `GET`, `POST /{id}/needs` ; `PUT`, `DELETE /{id}/needs/{needId}` | Besoins |
+| `GET`, `POST /{id}/walks` ; `PUT`, `DELETE /{id}/walks/{walkId}` | Balades |
+| `GET`, `POST /{id}/exercises` ; `DELETE /{id}/exercises/{exerciseId}` | Obéissance, solitude |
+| `GET`, `POST /{id}/commands` ; `DELETE /{id}/commands/{commandId}` | Commandes suivies |
+| `GET`, `POST /{id}/solitude-steps` ; `DELETE /{id}/solitude-steps/{stepId}` | Paliers de solitude |
+| `GET /{id}/days/{date}` ; `POST /{id}/days/{date}/steps` | Ma journée |
+| `PUT`, `DELETE /{id}/steps/{stepId}` | Modifier une étape |
+| `GET`, `PUT /{id}/reminder-settings` | Rappels |
+| `GET /{id}/achievements` ; `POST /{id}/achievements/{code}/acknowledge` | Succès, « Succès débloqué ! » |
+| `GET`, `PUT /{id}/goals` | Objectifs de propreté |
+| `GET`, `POST /{id}/checklist` ; `PUT`, `DELETE /{id}/checklist/{itemId}` | Avant l'arrivée |
+
+Les listes `needs`, `walks` et `exercises` acceptent `?from=&to=` (30 derniers jours par défaut).
+
+## Règles métier
+
+- Un besoin a un champ `outdoor` ; `false` signifie un accident.
+- Une nuit correspond à la plage « silence la nuit » des rappels. Seuls les jours ayant au moins un besoin saisi comptent dans les séries.
+- Une commande est acquise quand ses 5 derniers essais sont réussis.
+- Un succès débloqué le reste. Tant qu'il n'est pas acquitté, il apparaît dans `newAchievements` du tableau de bord.
+- Les étapes d'une journée sont générées depuis les rappels. Enregistrer une balade coche l'étape « sortie » la plus proche (à 90 min près).
+
+## Limites actuelles
+
+- Pas d'authentification : toute personne qui atteint l'API peut lire et modifier les données.
+- Les rappels sont enregistrés mais aucune notification n'est envoyée.
