@@ -82,6 +82,7 @@ Les listes `needs`, `walks` et `exercises` acceptent `?from=&to=` (30 derniers j
 - Une nuit correspond à la plage « silence la nuit » des rappels. Seuls les jours ayant au moins un besoin saisi comptent dans les séries.
 - Une commande est acquise quand ses 5 derniers essais sont réussis.
 - Un succès débloqué le reste. Tant qu'il n'est pas acquitté, il apparaît dans `newAchievements` du tableau de bord.
+- L'API ne rédige pas de libellés : le front traduit les codes (succès, `titleCode` des étapes : `BREAKFAST`, `LUNCH`, `DINNER`, `MORNING_WALK`, `WALK`, `LAST_WALK`, `SOLITUDE_SESSION`). Un `title` saisi par l'utilisateur est prioritaire.
 - Les étapes d'une journée sont générées depuis les rappels. Enregistrer une balade coche l'étape « sortie » la plus proche (à 90 min près).
 
 ## Limites actuelles

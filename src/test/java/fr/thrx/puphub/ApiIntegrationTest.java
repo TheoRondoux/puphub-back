@@ -78,6 +78,8 @@ class ApiIntegrationTest {
         mockMvc.perform(get(base + "/days/2026-12-27"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(9))
+                .andExpect(jsonPath("$.steps[0].titleCode").value("BREAKFAST"))
+                .andExpect(jsonPath("$.steps[1].titleCode").value("MORNING_WALK"))
                 .andExpect(jsonPath("$.doneCount").value(0));
 
         send(post(base + "/walks"), """

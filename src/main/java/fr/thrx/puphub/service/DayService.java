@@ -9,6 +9,7 @@ import fr.thrx.puphub.model.DayStep;
 import fr.thrx.puphub.model.ReminderSettings;
 import fr.thrx.puphub.model.StepCategory;
 import fr.thrx.puphub.model.StepStatus;
+import fr.thrx.puphub.model.StepTitleCode;
 import fr.thrx.puphub.repository.DayPlanRepository;
 import fr.thrx.puphub.repository.DayStepRepository;
 import fr.thrx.puphub.repository.ReminderSettingsRepository;
@@ -125,27 +126,27 @@ public class DayService {
         Long puppyId = settings.getPuppyId();
         List<DayStep> steps = new ArrayList<>();
         for (LocalTime time : settings.getMealTimes()) {
-            String title = time.getHour() < 11 ? "Petit-déjeuner"
-                    : time.getHour() < 15 ? "Repas du midi" : "Repas du soir";
+            StepTitleCode title = time.getHour() < 11 ? StepTitleCode.BREAKFAST
+                    : time.getHour() < 15 ? StepTitleCode.LUNCH : StepTitleCode.DINNER;
             steps.add(newStep(puppyId, date, title, StepCategory.MEAL, time));
         }
         TreeSet<LocalTime> walkTimes = new TreeSet<>(settings.getWalkTimes());
         for (LocalTime time : walkTimes) {
-            String title = time.equals(walkTimes.first()) ? "Sortie du matin"
-                    : time.equals(walkTimes.last()) ? "Dernière sortie" : "Sortie";
+            StepTitleCode title = time.equals(walkTimes.first()) ? StepTitleCode.MORNING_WALK
+                    : time.equals(walkTimes.last()) ? StepTitleCode.LAST_WALK : StepTitleCode.WALK;
             steps.add(newStep(puppyId, date, title, StepCategory.WALK, time));
         }
         solitudeStepRepository.findByPuppyIdOrderByMinutes(puppyId).stream().findFirst()
-                .ifPresent(first -> steps.add(newStep(puppyId, date, "Séance de solitude",
+                .ifPresent(first -> steps.add(newStep(puppyId, date, StepTitleCode.SOLITUDE_SESSION,
                         StepCategory.SOLITUDE, settings.getSolitudeTime())));
         return steps;
     }
 
-    private DayStep newStep(Long puppyId, LocalDate date, String title, StepCategory category, LocalTime time) {
+    private DayStep newStep(Long puppyId, LocalDate date, StepTitleCode titleCode, StepCategory category, LocalTime time) {
         DayStep step = new DayStep();
         step.setPuppyId(puppyId);
         step.setDate(date);
-        step.setTitle(title);
+        step.setTitleCode(titleCode);
         step.setCategory(category);
         step.setPlannedTime(time);
         step.setGenerated(true);
@@ -165,7 +166,8 @@ public class DayService {
     }
 
     private void apply(DayStep step, DayStepRequest request) {
-        step.setTitle(request.title().strip());
+        step.setTitleCode(request.titleCode());
+        step.setTitle(request.title() == null || request.title().isBlank() ? null : request.title().strip());
         step.setCategory(request.category());
         step.setStatus(request.status());
         step.setPlannedTime(request.plannedTime());

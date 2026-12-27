@@ -101,14 +101,17 @@ CREATE TABLE day_step (
     id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     puppy_id     BIGINT NOT NULL REFERENCES puppy (id) ON DELETE CASCADE,
     day          DATE NOT NULL,
-    title        VARCHAR(80) NOT NULL,
+    -- Generated steps carry a code for the front end to translate; hand-written ones carry a title.
+    title_code   VARCHAR(20),
+    title        VARCHAR(80),
     category     VARCHAR(10) NOT NULL CHECK (category IN ('MEAL', 'WALK', 'EXERCISE', 'SOLITUDE', 'OTHER')),
     status       VARCHAR(10) NOT NULL CHECK (status IN ('TODO', 'DONE', 'PARTIAL', 'MISSED')),
     planned_time TIME NOT NULL,
     actual_time  TIME,
     location     VARCHAR(120),
     note         VARCHAR(500),
-    generated    BOOLEAN NOT NULL
+    generated    BOOLEAN NOT NULL,
+    CHECK (title_code IS NOT NULL OR title IS NOT NULL)
 );
 CREATE INDEX idx_day_step_puppy_day ON day_step (puppy_id, day);
 

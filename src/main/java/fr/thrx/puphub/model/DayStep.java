@@ -28,6 +28,10 @@ public class DayStep {
     @Column(name = "day")
     private LocalDate date;
 
+    @Enumerated(EnumType.STRING)
+    private StepTitleCode titleCode;
+
+    /** Text typed by the user, null for generated steps left untouched. */
     private String title;
 
     @Enumerated(EnumType.STRING)
