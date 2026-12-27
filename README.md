@@ -4,6 +4,19 @@ API de PupHub, l'application de suivi de l'apprentissage du chiot.
 
 Java 25, Spring Boot 4, Lombok, Flyway, PostgreSQL.
 
+## Architecture
+
+MVC en couches, sous `src/main/java/com/puphub/backend` :
+
+| Package | Rôle |
+| --- | --- |
+| `controller` | Routes HTTP et validation ; délègue aux services |
+| `service` | Logique métier et transactions |
+| `repository` | Accès aux données (Spring Data JPA) |
+| `model` | Entités et énumérations |
+| `dto` | Corps des requêtes et des réponses (la vue, en JSON) |
+| `config`, `exception` | Configuration et gestion des erreurs |
+
 ## Lancer
 
 ```bash
