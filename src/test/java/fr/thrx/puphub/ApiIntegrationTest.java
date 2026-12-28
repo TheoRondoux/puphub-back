@@ -210,21 +210,16 @@ class ApiIntegrationTest {
         String body = mockMvc.perform(get(base + "/checklist"))
                 .andExpect(jsonPath("$.length()").value(15))
                 .andExpect(jsonPath("$[*].label", contains(
-                        "Panier en plastique à rebords + coussin confortable (ou support peu destructible) + plaid",
-                        "Gamelles (1 pour l'eau, 1 pour la nourriture - privilégier l'inox)",
-                        "Jouets d'interaction (à ne pas laisser traîner)",
-                        "Jouets d'occupation",
+                        "Panier + coussin",
+                        "Gamelles (1 pour l'eau, 1 pour la nourriture)",
+                        "Jouets",
                         "Laisse courte",
                         "Longe",
                         "Collier",
                         "Harnais",
                         "Cage de transport (optionnel)",
-                        "Boîte de conservation et croquettes (en priorité celles de l'élevage)",
-                        "Sécuriser et ranger tout ce qui est en dessous d'1 mètre",
-                        "Sécuriser les fils qui pendouillent",
-                        "Ranger les coussins du canapé et ne laisser que le sien dans un premier temps (s'il y a droit)",
-                        "Faire du repérage pour les futurs lieux de balade",
-                        "Visiter les vétérinaires aux alentours")))
+                        "Croquettes",
+                        "Sécuriser les fils qui pendent")))
                 .andExpect(jsonPath("$[?(@.checked == true)]").isEmpty())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         List<String> categories = JsonPath.read(body, "$[*].category");
