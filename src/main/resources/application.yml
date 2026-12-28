@@ -3,8 +3,8 @@ spring:
     name: puphub-back
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/puphub}
-    username: ${DB_USER:puphub}
-    password: ${DB_PASSWORD:puphub}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
@@ -19,11 +19,11 @@ spring:
 
 server:
   # The user header is trusted, so only listen locally unless the proxy needs another interface.
-  address: ${SERVER_ADDRESS:127.0.0.1}
+  address: ${SERVER_ADDRESS}
 
 app:
   auth:
-    user-header: ${APP_AUTH_USER_HEADER:Remote-User}
+    user-header: ${APP_AUTH_USER_HEADER}
   # Zone used to decide what "today" is and when a night starts and ends.
   time-zone: ${APP_TIME_ZONE:Europe/Paris}
   cors:
