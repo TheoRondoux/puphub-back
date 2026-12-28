@@ -75,7 +75,7 @@ Préfixe : `/api/v1/puppies`. JSON en camelCase, dates `2026-12-27`, heures `16:
 | `GET /{id}/dashboard` | Tableau de bord, accueil mobile |
 | `GET`, `POST /{id}/needs` ; `PUT`, `DELETE /{id}/needs/{needId}` | Besoins |
 | `GET`, `POST /{id}/walks` ; `PUT`, `DELETE /{id}/walks/{walkId}` | Balades |
-| `GET`, `POST /{id}/exercises` ; `DELETE /{id}/exercises/{exerciseId}` | Obéissance, solitude |
+| `GET`, `POST /{id}/exercises` ; `PUT`, `DELETE /{id}/exercises/{exerciseId}` | Obéissance, solitude |
 | `GET`, `POST /{id}/commands` ; `DELETE /{id}/commands/{commandId}` | Commandes suivies |
 | `GET`, `POST /{id}/solitude-steps` ; `DELETE /{id}/solitude-steps/{stepId}` | Paliers de solitude |
 | `GET /{id}/days/{date}` ; `POST /{id}/days/{date}/steps` | Ma journée |

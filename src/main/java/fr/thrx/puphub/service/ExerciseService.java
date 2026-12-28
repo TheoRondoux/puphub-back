@@ -62,8 +62,27 @@ public class ExerciseService {
         return exerciseMapper.toResponse(session, commandName);
     }
 
+    public ExerciseResponse update(Long puppyId, Long exerciseId, ExerciseRequest request) {
+        ExerciseSession session = find(puppyId, exerciseId);
+        String commandName = null;
+        if (request.commandId() != null) {
+            // A session may keep its command after it was archived, but cannot move to an archived one.
+            Command command = request.commandId().equals(session.getCommandId())
+                    ? commandRepository.getReferenceById(request.commandId())
+                    : commandService.get(puppyId, request.commandId());
+            commandName = command.getName();
+        }
+        exerciseMapper.update(request, session);
+        achievementService.evaluate(puppyId);
+        return exerciseMapper.toResponse(session, commandName);
+    }
+
     public void delete(Long puppyId, Long exerciseId) {
-        sessionRepository.delete(sessionRepository.findByIdAndPuppyId(exerciseId, puppyId)
-                .orElseThrow(() -> new NotFoundException("Exercise")));
+        sessionRepository.delete(find(puppyId, exerciseId));
+    }
+
+    private ExerciseSession find(Long puppyId, Long exerciseId) {
+        return sessionRepository.findByIdAndPuppyId(exerciseId, puppyId)
+                .orElseThrow(() -> new NotFoundException("Exercise"));
     }
 }
