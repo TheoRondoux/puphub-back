@@ -202,6 +202,49 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void exerciseCanBeUpdatedEvenWhenItsCommandIsArchived() throws Exception {
+        String commands = mockMvc.perform(get(base + "/commands"))
+                .andReturn().getResponse().getContentAsString();
+        int sit = JsonPath.read(commands, "$[0].id");
+        int down = JsonPath.read(commands, "$[1].id");
+        String session = """
+                {"commandId":%d,"success":%b,"note":"%s"}""";
+        String created = send(post(base + "/exercises"), session.formatted(sit, false, "distrait"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String path = base + "/exercises/" + JsonPath.<Integer>read(created, "$.id");
+
+        // The omitted date keeps the recorded one; everything else is replaced.
+        send(put(path), """
+                {"aloneMinutes":45,"success":true}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aloneMinutes").value(45))
+                .andExpect(jsonPath("$.commandId").isEmpty())
+                .andExpect(jsonPath("$.note").isEmpty())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.occurredAt").value("2026-12-27T13:00:00"));
+        mockMvc.perform(get(base + "/achievements"))
+                .andExpect(jsonPath("$.achievements[?(@.code=='ALONE' && @.targetMinutes==30)].status")
+                        .value("UNLOCKED"));
+
+        send(put(path), session.formatted(sit, true, "bien"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.commandName").value("Assis"));
+        mockMvc.perform(delete(base + "/commands/" + sit)).andExpect(status().isNoContent());
+        send(put(path), session.formatted(sit, false, "corrigé"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.commandName").value("Assis"))
+                .andExpect(jsonPath("$.note").value("corrigé"));
+        send(put(path), session.formatted(down, true, "")).andExpect(status().isOk());
+        send(put(path), session.formatted(sit, true, "")).andExpect(status().isNotFound());
+
+        send(put(path), """
+                {"success":true}""").andExpect(status().isBadRequest());
+        send(put(base + "/exercises/999999"), session.formatted(down, true, ""))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void accountsOnlyReachTheirOwnSinglePuppy() throws Exception {
         String puppy = """
                 {"name":"Rex","birthDate":"2026-08-14"}""";

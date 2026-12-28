@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -36,6 +37,12 @@ public class ExerciseController {
     @ResponseStatus(HttpStatus.CREATED)
     ExerciseResponse create(@PathVariable Long puppyId, @Valid @RequestBody ExerciseRequest request) {
         return exerciseService.create(puppyId, request);
+    }
+
+    @PutMapping("/{exerciseId}")
+    ExerciseResponse update(@PathVariable Long puppyId, @PathVariable Long exerciseId,
+            @Valid @RequestBody ExerciseRequest request) {
+        return exerciseService.update(puppyId, exerciseId, request);
     }
 
     @DeleteMapping("/{exerciseId}")
