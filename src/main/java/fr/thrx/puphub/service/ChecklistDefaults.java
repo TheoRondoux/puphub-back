@@ -13,23 +13,18 @@ import org.springframework.stereotype.Component;
 public class ChecklistDefaults {
 
     private static final List<String> EQUIPMENT = List.of(
-            "Panier en plastique à rebords + coussin confortable (ou support peu destructible) + plaid",
-            "Gamelles (1 pour l'eau, 1 pour la nourriture - privilégier l'inox)",
-            "Jouets d'interaction (à ne pas laisser traîner)",
-            "Jouets d'occupation",
+            "Panier + coussin",
+            "Gamelles (1 pour l'eau, 1 pour la nourriture)",
+            "Jouets",
             "Laisse courte",
             "Longe",
             "Collier",
             "Harnais",
             "Cage de transport (optionnel)",
-            "Boîte de conservation et croquettes (en priorité celles de l'élevage)");
+            "Croquettes");
 
     private static final List<String> PREPARATION = List.of(
-            "Sécuriser et ranger tout ce qui est en dessous d'1 mètre",
-            "Sécuriser les fils qui pendouillent",
-            "Ranger les coussins du canapé et ne laisser que le sien dans un premier temps (s'il y a droit)",
-            "Faire du repérage pour les futurs lieux de balade",
-            "Visiter les vétérinaires aux alentours");
+            "Sécuriser les fils qui pendent");
 
     private final ChecklistItemRepository itemRepository;
 
