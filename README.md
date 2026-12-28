@@ -48,6 +48,10 @@ Variables : `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_TIME_ZONE` (défaut `Europe
 
 Les migrations sont dans `src/main/resources/db/migration`.
 
+## Publier une version
+
+Publier une release GitHub avec un tag `v1.2.3` construit l'image et la pousse sur `ghcr.io/<propriétaire>/puphub-back` (tags `1.2.3`, `1.2` et `latest`, sauf `latest` pour une pré-version). La version du pom est celle du tag ; une fois l'image publiée, le workflow la commite sur `main` (`chore: version 1.2.3`). Rien n'est à modifier à la main, mais `main` doit accepter les push de GitHub Actions.
+
 ## Comptes
 
 L'authentification est faite par Authelia, devant l'API : le reverse proxy transmet l'identifiant du compte dans l'en-tête `Remote-User` (`APP_AUTH_USER_HEADER` pour le changer). Sans lui, l'API répond 401.
