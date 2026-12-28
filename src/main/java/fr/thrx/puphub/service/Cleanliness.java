@@ -10,7 +10,8 @@ import java.util.stream.Collectors;
 
 /**
  * Streaks without accident. A night starts on its evening date and ends the next morning.
- * Only days with at least one recorded need are trusted: an empty day proves nothing.
+ * A day is only trusted when a need was recorded on it: an empty day proves nothing.
+ * A night is dry unless an accident was recorded during it, from the first recorded need onwards.
  */
 public record Cleanliness(int dayStreak, int nightStreak, int dryNightsLastWeek) {
 
@@ -41,11 +42,19 @@ public record Cleanliness(int dayStreak, int nightStreak, int dryNightsLastWeek)
 
         LocalDate lastFinishedNight = lastFinishedNight(now, nightStart, nightEnd);
 
+        // Nothing is known about the nights before the follow-up started.
+        LocalDate firstNight = needs.stream()
+                .map(need -> isNight(need.getOccurredAt().toLocalTime(), nightStart, nightEnd)
+                        ? nightOf(need.getOccurredAt(), nightStart, nightEnd)
+                        : need.getOccurredAt().toLocalDate())
+                .min(LocalDate::compareTo)
+                .orElse(null);
+
         int nightStreak = 0;
         // As for days, an accident during the night in progress already breaks the streak.
         if (wetNights.stream().noneMatch(night -> night.isAfter(lastFinishedNight))) {
             for (LocalDate night = lastFinishedNight;
-                 trackedDays.contains(night) && !wetNights.contains(night);
+                 isFollowed(night, firstNight) && !wetNights.contains(night);
                  night = night.minusDays(1)) {
                 nightStreak++;
             }
@@ -54,11 +63,15 @@ public record Cleanliness(int dayStreak, int nightStreak, int dryNightsLastWeek)
         int dryNights = 0;
         for (int offset = 0; offset < 7; offset++) {
             LocalDate night = lastFinishedNight.minusDays(offset);
-            if (trackedDays.contains(night) && !wetNights.contains(night)) {
+            if (isFollowed(night, firstNight) && !wetNights.contains(night)) {
                 dryNights++;
             }
         }
         return new Cleanliness(dayStreak, nightStreak, dryNights);
+    }
+
+    private static boolean isFollowed(LocalDate night, LocalDate firstNight) {
+        return firstNight != null && !night.isBefore(firstNight);
     }
 
     private static LocalDate lastFinishedNight(LocalDateTime now, LocalTime start, LocalTime end) {

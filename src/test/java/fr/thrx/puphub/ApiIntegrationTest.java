@@ -245,6 +245,86 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void nightsAreDryWithoutAccidentWhileDaysNeedARecordedNeed() throws Exception {
+        String night = "$.achievements[?(@.code=='HOUSE_TRAINED_NIGHT')]";
+        String day = "$.achievements[?(@.code=='HOUSE_TRAINED_DAY')]";
+        String need = """
+                {"type":"PEE","occurredAt":"2026-12-%s:00","outdoor":%s}""";
+
+        mockMvc.perform(get(base + "/achievements"))
+                .andExpect(jsonPath(night + ".status").value("NOT_STARTED"));
+
+        // An accident three nights ago only leaves the three nights since then.
+        send(post(base + "/needs"), need.formatted("23T23:30", false)).andExpect(status().isCreated());
+        mockMvc.perform(get(base + "/achievements"))
+                .andExpect(jsonPath(night + ".progressPercent").value(42))
+                .andExpect(jsonPath(day + ".progressPercent").value(0));
+
+        // One need a week ago starts the follow-up: the nights count, the empty days do not.
+        createPuppy();
+        send(post(base + "/needs"), need.formatted("20T08:00", true)).andExpect(status().isCreated());
+        mockMvc.perform(get(base + "/achievements"))
+                .andExpect(jsonPath(night + ".status").value("UNLOCKED"))
+                .andExpect(jsonPath(day + ".status").value("NOT_STARTED"));
+    }
+
+    @Test
+    void needsCanBeCorrectedAndDeleted() throws Exception {
+        String need = """
+                {"type":"%s","occurredAt":"2026-12-27T%s:00","outdoor":%s,"location":"%s","note":"%s"}""";
+        String created = send(post(base + "/needs"), need.formatted("PEE", "08:00", false, "Salon", "tapis"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String path = base + "/needs/" + JsonPath.<Integer>read(created, "$.id");
+
+        send(put(path), need.formatted("POO", "09:15", true, "Jardin", "erreur de saisie"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("POO"))
+                .andExpect(jsonPath("$.occurredAt").value("2026-12-27T09:15:00"))
+                .andExpect(jsonPath("$.outdoor").value(true));
+        mockMvc.perform(get(base + "/needs"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].location").value("Jardin"))
+                .andExpect(jsonPath("$[0].note").value("erreur de saisie"));
+
+        send(put(path), """
+                {"type":"PEE"}""").andExpect(status().isBadRequest());
+        send(put(base + "/needs/999999"), need.formatted("PEE", "08:00", true, "", ""))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(delete(path)).andExpect(status().isNoContent());
+        mockMvc.perform(get(base + "/needs")).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(delete(path)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void walksCanBeCorrectedAndDeleted() throws Exception {
+        String walk = """
+                {"startedAt":"2026-12-27T%s:00","durationMinutes":%d,"location":"%s","note":"%s"}""";
+        String created = send(post(base + "/walks"), walk.formatted("12:40", 30, "Parc", "calme"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String path = base + "/walks/" + JsonPath.<Integer>read(created, "$.id");
+
+        send(put(path), walk.formatted("11:05", 45, "Forêt", "rappel réussi"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startedAt").value("2026-12-27T11:05:00"))
+                .andExpect(jsonPath("$.durationMinutes").value(45));
+        mockMvc.perform(get(base + "/walks"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].location").value("Forêt"))
+                .andExpect(jsonPath("$[0].note").value("rappel réussi"));
+
+        send(put(path), walk.formatted("11:05", 0, "Forêt", "")).andExpect(status().isBadRequest());
+        send(put(base + "/walks/999999"), walk.formatted("11:05", 45, "", ""))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(delete(path)).andExpect(status().isNoContent());
+        mockMvc.perform(get(base + "/walks")).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(delete(path)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void accountsOnlyReachTheirOwnSinglePuppy() throws Exception {
         String puppy = """
                 {"name":"Rex","birthDate":"2026-08-14"}""";
