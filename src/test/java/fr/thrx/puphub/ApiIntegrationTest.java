@@ -1,5 +1,7 @@
 package fr.thrx.puphub;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -11,9 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -199,6 +203,48 @@ class ApiIntegrationTest {
 
         mockMvc.perform(delete(base)).andExpect(status().isNoContent());
         mockMvc.perform(get(base)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void newPuppyHasTheDefaultChecklistAndAnUpdateKeepsTheCategory() throws Exception {
+        String body = mockMvc.perform(get(base + "/checklist"))
+                .andExpect(jsonPath("$.length()").value(15))
+                .andExpect(jsonPath("$[*].label", contains(
+                        "Panier en plastique à rebords + coussin confortable (ou support peu destructible) + plaid",
+                        "Gamelles (1 pour l'eau, 1 pour la nourriture - privilégier l'inox)",
+                        "Jouets d'interaction (à ne pas laisser traîner)",
+                        "Jouets d'occupation",
+                        "Laisse courte",
+                        "Longe",
+                        "Collier",
+                        "Harnais",
+                        "Cage de transport (optionnel)",
+                        "Boîte de conservation et croquettes (en priorité celles de l'élevage)",
+                        "Sécuriser et ranger tout ce qui est en dessous d'1 mètre",
+                        "Sécuriser les fils qui pendouillent",
+                        "Ranger les coussins du canapé et ne laisser que le sien dans un premier temps (s'il y a droit)",
+                        "Faire du repérage pour les futurs lieux de balade",
+                        "Visiter les vétérinaires aux alentours")))
+                .andExpect(jsonPath("$[?(@.checked == true)]").isEmpty())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<String> categories = JsonPath.read(body, "$[*].category");
+        assertThat(categories.subList(0, 10)).containsOnly("EQUIPMENT");
+        assertThat(categories.subList(10, 15)).containsOnly("PREPARATION");
+
+        String item = base + "/checklist/" + JsonPath.<Integer>read(body, "$[0].id");
+        send(put(item), """
+                {"label":"Panier","checked":true}""")
+                .andExpect(jsonPath("$.category").value("EQUIPMENT"));
+        send(put(item), """
+                {"label":"Panier","checked":true,"category":"PREPARATION"}""")
+                .andExpect(jsonPath("$.category").value("PREPARATION"));
+
+        send(post(base + "/checklist"), """
+                {"label":"Os","checked":false}""")
+                .andExpect(jsonPath("$.category").value("PREPARATION"));
+        send(post(base + "/checklist"), """
+                {"label":"Brosse","checked":false,"category":"EQUIPMENT"}""")
+                .andExpect(jsonPath("$.category").value("EQUIPMENT"));
     }
 
     @Test
