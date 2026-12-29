@@ -95,6 +95,7 @@ Les listes `needs`, `walks` et `exercises` acceptent `?from=&to=` (30 derniers j
 
 - Un besoin a un champ `outdoor` ; `false` signifie un accident.
 - Une nuit correspond à la plage « silence la nuit » des rappels. Un jour compte dans la série de jour s'il a au moins un besoin saisi. Une nuit est propre si aucun accident n'y est saisi, à partir du premier besoin enregistré.
+- Un nouveau chiot reçoit une checklist par défaut (`EQUIPMENT` et `PREPARATION`), modifiable comme le reste ; un élément ajouté sans catégorie va dans `PREPARATION`.
 - Une commande est acquise quand ses 5 derniers essais sont réussis.
 - Un succès débloqué le reste. Tant qu'il n'est pas acquitté, il apparaît dans `newAchievements` du tableau de bord.
 - L'API ne rédige pas de libellés : le front traduit les codes (succès, `titleCode` des étapes : `BREAKFAST`, `LUNCH`, `DINNER`, `MORNING_WALK`, `WALK`, `LAST_WALK`, `SOLITUDE_SESSION`). Un `title` saisi par l'utilisateur est prioritaire.
