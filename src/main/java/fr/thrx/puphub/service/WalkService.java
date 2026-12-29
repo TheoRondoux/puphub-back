@@ -35,10 +35,11 @@ public class WalkService {
                 .stream().map(walkMapper::toResponse).toList();
     }
 
-    public WalkResponse create(Long puppyId, WalkRequest request) {
+    public WalkResponse create(Long puppyId, String username, WalkRequest request) {
         puppyService.requireExists(puppyId);
         Walk walk = new Walk();
         walk.setPuppyId(puppyId);
+        walk.setCreatedBy(username);
         walkMapper.update(request, walk);
         walkRepository.save(walk);
         dayService.completeWalkStep(puppyId, walk.getStartedAt(), walk.getLocation());

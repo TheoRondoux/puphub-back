@@ -48,12 +48,13 @@ public class ExerciseService {
                 .toList();
     }
 
-    public ExerciseResponse create(Long puppyId, ExerciseRequest request) {
+    public ExerciseResponse create(Long puppyId, String username, ExerciseRequest request) {
         puppyService.requireExists(puppyId);
         String commandName = request.commandId() == null
                 ? null
                 : commandService.get(puppyId, request.commandId()).getName();
         ExerciseSession session = exerciseMapper.toSession(request, puppyId);
+        session.setCreatedBy(username);
         if (session.getOccurredAt() == null) {
             session.setOccurredAt(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
         }

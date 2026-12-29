@@ -19,8 +19,6 @@ public class Puppy {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Authelia username of the account the puppy belongs to. */
-    private String owner;
     private String name;
     private LocalDate birthDate;
     private Integer ageAtArrivalMonths;

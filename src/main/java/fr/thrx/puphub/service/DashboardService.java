@@ -41,8 +41,8 @@ public class DashboardService {
     private final Clock clock;
 
     @Transactional
-    public DashboardResponse get(Long puppyId) {
-        var puppy = puppyService.toResponse(puppyService.get(puppyId));
+    public DashboardResponse get(Long puppyId, String username) {
+        var puppy = puppyService.toResponse(puppyService.get(puppyId), username);
         LocalDate today = LocalDate.now(clock);
         LocalTime now = LocalTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
 

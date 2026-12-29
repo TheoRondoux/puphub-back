@@ -4,13 +4,17 @@ import fr.thrx.puphub.dto.PuppyRequest;
 import fr.thrx.puphub.dto.PuppyResponse;
 import fr.thrx.puphub.exception.NotFoundException;
 import fr.thrx.puphub.mapper.PuppyMapper;
+import fr.thrx.puphub.model.MemberRole;
 import fr.thrx.puphub.model.Puppy;
+import fr.thrx.puphub.model.PuppyMember;
 import fr.thrx.puphub.model.PuppyPhoto;
+import fr.thrx.puphub.repository.PuppyMemberRepository;
 import fr.thrx.puphub.repository.PuppyPhotoRepository;
 import fr.thrx.puphub.repository.PuppyRepository;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.Period;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +35,7 @@ public class PuppyService {
     private final PuppyMapper puppyMapper;
     private final PuppyRepository puppyRepository;
     private final PuppyPhotoRepository photoRepository;
+    private final PuppyMemberRepository memberRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -47,37 +52,32 @@ public class PuppyService {
         }
     }
 
-    /** 404 if the puppy does not exist, 403 if it belongs to another account. */
+    /** The puppy of the account, whether it owns it or was invited. */
     @Transactional(readOnly = true)
-    public void requireOwned(Long puppyId, String owner) {
-        if (!get(puppyId).getOwner().equals(owner)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This puppy belongs to another account");
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public PuppyResponse getByOwner(String owner) {
-        return puppyRepository.findByOwner(owner)
-                .map(this::toResponse)
+    public PuppyResponse getByMember(String username) {
+        PuppyMember member = memberRepository.findById(username)
                 .orElseThrow(() -> new NotFoundException("Puppy"));
+        return toResponse(get(member.getPuppyId()), username);
     }
 
-    public PuppyResponse create(String owner, PuppyRequest request) {
-        if (puppyRepository.existsByOwner(owner)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This account already has a puppy");
+    public PuppyResponse create(String username, PuppyRequest request) {
+        if (memberRepository.existsById(username)) {
+            throw alreadyHasPuppy();
         }
         Puppy puppy = new Puppy();
-        puppy.setOwner(owner);
         puppyMapper.update(request, puppy);
         puppyRepository.saveAndFlush(puppy);
+        if (memberRepository.add(username, puppy.getId(), MemberRole.OWNER, LocalDateTime.now(clock)) == 0) {
+            throw alreadyHasPuppy();
+        }
         eventPublisher.publishEvent(new PuppyCreatedEvent(puppy.getId()));
-        return toResponse(puppy);
+        return toResponse(puppy, username);
     }
 
-    public PuppyResponse update(Long puppyId, PuppyRequest request) {
+    public PuppyResponse update(Long puppyId, String username, PuppyRequest request) {
         Puppy puppy = get(puppyId);
         puppyMapper.update(request, puppy);
-        return toResponse(puppy);
+        return toResponse(puppy, username);
     }
 
     public void delete(Long puppyId) {
@@ -97,8 +97,13 @@ public class PuppyService {
         return photoRepository.findById(puppyId).orElseThrow(() -> new NotFoundException("Photo"));
     }
 
-    public PuppyResponse toResponse(Puppy puppy) {
+    public PuppyResponse toResponse(Puppy puppy, String username) {
+        MemberRole role = memberRepository.findById(username).map(PuppyMember::getRole).orElse(null);
         Period period = Period.between(puppy.effectiveBirthDate(), LocalDate.now(clock));
-        return puppyMapper.toResponse(puppy, puppyMapper.toAge(period), photoRepository.existsById(puppy.getId()));
+        return puppyMapper.toResponse(puppy, puppyMapper.toAge(period), photoRepository.existsById(puppy.getId()), role);
+    }
+
+    private static ResponseStatusException alreadyHasPuppy() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "This account already has a puppy");
     }
 }

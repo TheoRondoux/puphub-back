@@ -20,6 +20,8 @@ public class Walk {
     private Long id;
 
     private Long puppyId;
+    /** Username of who recorded it. */
+    private String createdBy;
     private LocalDateTime startedAt;
     private int durationMinutes;
     private String location;

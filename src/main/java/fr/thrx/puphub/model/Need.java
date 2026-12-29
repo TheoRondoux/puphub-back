@@ -22,6 +22,8 @@ public class Need {
     private Long id;
 
     private Long puppyId;
+    /** Username of who recorded it. */
+    private String createdBy;
 
     @Enumerated(EnumType.STRING)
     private NeedType type;

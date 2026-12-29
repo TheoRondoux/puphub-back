@@ -14,5 +14,6 @@ public interface NeedMapper {
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "puppyId", ignore = true)
+    @Mapping(target = "createdBy", ignore = true)
     void update(NeedRequest request, @MappingTarget Need need);
 }

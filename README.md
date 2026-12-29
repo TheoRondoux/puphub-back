@@ -60,6 +60,16 @@ L'authentification est faite par Authelia, devant l'API : le reverse proxy trans
 - `GET /api/v1/puppies` renvoie le chiot du compte, ou 404 s'il n'en a pas.
 - Le chiot d'un autre compte répond 403, un chiot inexistant 404.
 
+## Partage
+
+Un chiot peut être partagé entre plusieurs comptes. Celui qui l'a créé est `OWNER`, les autres sont `MEMBER` (champ `role` du profil). Un membre consulte et saisit tout ; seul le propriétaire invite, retire des membres et supprime le chiot.
+
+- Le propriétaire génère un code `XXX-XXX` (chiffres et majuscules), à usage unique et valable 7 jours. Un nouveau code remplace le précédent.
+- L'invité, qui doit déjà avoir un compte Authelia, saisit le code (tiret et majuscules facultatifs). S'il a déjà un chiot, la réponse est 409.
+- Après 5 essais ratés en 15 minutes, un compte reçoit 429 (compteur en mémoire, remis à zéro au redémarrage).
+- Un membre peut partir ; le propriétaire ne le peut pas.
+- Les besoins, balades et exercices portent leur auteur (`createdBy`). Les rappels et l'acquittement des succès sont communs.
+
 L'API fait confiance à cet en-tête. Elle ne doit être joignable **que** par le proxy, qui doit écraser tout `Remote-User` envoyé par le client. Elle écoute sur `127.0.0.1` par défaut (`SERVER_ADDRESS` pour le changer).
 
 En local, sans Authelia :
@@ -76,6 +86,8 @@ Préfixe : `/api/v1/puppies`. JSON en camelCase, dates `2026-12-27`, heures `16:
 | --- | --- |
 | `GET`, `POST /` ; `GET`, `PUT`, `DELETE /{id}` | Profil du chiot |
 | `GET`, `PUT /{id}/photo` (multipart, champ `file`) | Profil du chiot |
+| `POST /{id}/invitations` ; `GET /{id}/members` ; `DELETE /{id}/members/{username}` | Partage |
+| `POST /api/v1/invitations/accept` (`{"code":"XXX-XXX"}`, sans le préfixe) | Rejoindre un chiot |
 | `GET /{id}/dashboard` | Tableau de bord, accueil mobile |
 | `GET`, `POST /{id}/needs` ; `PUT`, `DELETE /{id}/needs/{needId}` | Besoins |
 | `GET`, `POST /{id}/walks` ; `PUT`, `DELETE /{id}/walks/{walkId}` | Balades |
