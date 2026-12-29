@@ -19,11 +19,8 @@ public class ExerciseDefaults {
     @EventListener
     void onPuppyCreated(PuppyCreatedEvent event) {
         Long puppyId = event.puppyId();
-        for (String name : List.of("Assis", "Couché", "Au pied", "Panier")) {
+        for (String name : List.of("Assis", "Couché", "Au pied", "Panier", "Reste", "Rappel")) {
             commandRepository.save(new Command(puppyId, name, true));
-        }
-        for (String name : List.of("Reste", "Rappel")) {
-            commandRepository.save(new Command(puppyId, name, false));
         }
         for (int minutes : new int[] {30, 60, 120, 240}) {
             solitudeStepRepository.save(new SolitudeStep(puppyId, minutes));

@@ -148,7 +148,7 @@ class ApiIntegrationTest {
                 {"aloneMinutes":36,"success":true}""").andExpect(status().isCreated());
 
         mockMvc.perform(get(base + "/achievements"))
-                .andExpect(jsonPath("$.totalCount").value(11))
+                .andExpect(jsonPath("$.totalCount").value(13))
                 .andExpect(jsonPath("$.unlockedCount").value(3))
                 .andExpect(jsonPath("$.achievements[?(@.code=='ALONE' && @.targetMinutes==60)].progressPercent").value(60))
                 .andExpect(jsonPath("$.achievements[?(@.code=='ALONE' && @.targetMinutes==120)].status").value("LOCKED"))
