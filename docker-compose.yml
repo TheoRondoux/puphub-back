@@ -26,6 +26,7 @@ services:
       DB_URL: jdbc:postgresql://db:5432/puphub
       DB_USER: puphub
       DB_PASSWORD: ${DB_PASSWORD:-puphub}
+      APP_AUTH_USER_HEADER: ${APP_AUTH_USER_HEADER:-Remote-User}
       APP_TIME_ZONE: ${APP_TIME_ZONE:-Europe/Paris}
       APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
     ports:
