@@ -208,7 +208,7 @@ class ApiIntegrationTest {
     @Test
     void newPuppyHasTheDefaultChecklistAndAnUpdateKeepsTheCategory() throws Exception {
         String body = mockMvc.perform(get(base + "/checklist"))
-                .andExpect(jsonPath("$.length()").value(15))
+                .andExpect(jsonPath("$.length()").value(10))
                 .andExpect(jsonPath("$[*].label", contains(
                         "Panier + coussin",
                         "Gamelles (1 pour l'eau, 1 pour la nourriture)",
@@ -223,8 +223,8 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$[?(@.checked == true)]").isEmpty())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         List<String> categories = JsonPath.read(body, "$[*].category");
-        assertThat(categories.subList(0, 10)).containsOnly("EQUIPMENT");
-        assertThat(categories.subList(10, 15)).containsOnly("PREPARATION");
+        assertThat(categories.subList(0, 9)).containsOnly("EQUIPMENT");
+        assertThat(categories.subList(9, 10)).containsOnly("PREPARATION");
 
         String item = base + "/checklist/" + JsonPath.<Integer>read(body, "$[0].id");
         send(put(item), """

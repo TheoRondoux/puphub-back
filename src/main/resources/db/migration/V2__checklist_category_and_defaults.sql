@@ -9,7 +9,7 @@ FROM puppy
 CROSS JOIN (VALUES
     (1, 'Panier + coussin', 'EQUIPMENT'),
     (2, 'Gamelles (1 pour l''eau, 1 pour la nourriture)', 'EQUIPMENT'),
-    (3, 'Jouets'),
+    (3, 'Jouets', 'EQUIPMENT'),
     (4, 'Laisse courte', 'EQUIPMENT'),
     (5, 'Longe', 'EQUIPMENT'),
     (6, 'Collier', 'EQUIPMENT'),
