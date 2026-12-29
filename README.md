@@ -1,5 +1,11 @@
 # puphub-back
 
+[![Version](https://img.shields.io/github/v/release/TheoRondoux/puphub-back?label=version)](https://github.com/TheoRondoux/puphub-back/releases)
+![Java 25](https://img.shields.io/badge/Java-25-orange)
+![Spring Boot 4.2.1](https://img.shields.io/badge/Spring_Boot-4.2.1-6DB33F?logo=springboot&logoColor=white)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+[![Licence AGPL v3](https://img.shields.io/badge/licence-AGPL_v3-blue)](LICENSE)
+
 L'API de PupHub, le carnet de ton chiot, de son arrivée à ses premiers exploits.
 
 PupHub est une application auto-hébergée qui suit l'apprentissage d'un chiot : la propreté, les balades, l'obéissance et la solitude, seul ou à plusieurs. **Ce dépôt ne contient que le back.** L'interface est dans [puphub](https://github.com/TheoRondoux/puphub) : c'est là qu'il faut aller pour découvrir l'application et l'installer en entier.
