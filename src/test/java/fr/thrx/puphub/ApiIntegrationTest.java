@@ -2,6 +2,7 @@ package fr.thrx.puphub;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -30,6 +31,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -63,10 +65,17 @@ class ApiIntegrationTest {
 
     private String base;
 
+    /** Account of the puppy created before each test. */
+    private String owner;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @BeforeEach
     void createPuppy() throws Exception {
+        owner = "user-" + UUID.randomUUID();
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
-                .defaultRequest(get("/").header("Remote-User", "user-" + UUID.randomUUID()))
+                .defaultRequest(get("/").header("Remote-User", owner))
                 .build();
         String body = send(post("/api/v1/puppies"), """
                 {"name":"Milo","birthDate":"2026-08-14","arrivalDate":"2026-10-14"}""")
@@ -139,7 +148,7 @@ class ApiIntegrationTest {
                 {"aloneMinutes":36,"success":true}""").andExpect(status().isCreated());
 
         mockMvc.perform(get(base + "/achievements"))
-                .andExpect(jsonPath("$.totalCount").value(11))
+                .andExpect(jsonPath("$.totalCount").value(13))
                 .andExpect(jsonPath("$.unlockedCount").value(3))
                 .andExpect(jsonPath("$.achievements[?(@.code=='ALONE' && @.targetMinutes==60)].progressPercent").value(60))
                 .andExpect(jsonPath("$.achievements[?(@.code=='ALONE' && @.targetMinutes==120)].status").value("LOCKED"))
@@ -394,6 +403,95 @@ class ApiIntegrationTest {
                         .header("Access-Control-Request-Method", "GET"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+    }
+
+    @Test
+    void anInvitedAccountSharesThePuppyAndItsEntriesKeepTheirAuthor() throws Exception {
+        String guest = "guest-" + UUID.randomUUID();
+        String code = invite();
+        assertThat(code).matches("[A-Z0-9]{3}-[A-Z0-9]{3}");
+
+        // Typed without the dash and in lower case.
+        accept(guest, code.replace("-", "").toLowerCase())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Milo"))
+                .andExpect(jsonPath("$.role").value("MEMBER"));
+        anonymousMvc.perform(get("/api/v1/puppies").header("Remote-User", guest))
+                .andExpect(jsonPath("$.name").value("Milo"));
+        mockMvc.perform(get(base)).andExpect(jsonPath("$.role").value("OWNER"));
+
+        // A code only works once.
+        accept("other-" + UUID.randomUUID(), code).andExpect(status().isNotFound());
+
+        anonymousMvc.perform(post(base + "/walks").header("Remote-User", guest)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"startedAt":"2026-12-27T12:40:00","durationMinutes":30}"""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.createdBy").value(guest));
+        send(post(base + "/needs"), """
+                {"type":"PEE","occurredAt":"2026-12-27T08:00:00","outdoor":true}""")
+                .andExpect(jsonPath("$.createdBy").value(owner));
+        send(post(base + "/exercises"), """
+                {"aloneMinutes":10,"success":true}""")
+                .andExpect(jsonPath("$.createdBy").value(owner));
+        anonymousMvc.perform(get(base + "/dashboard").header("Remote-User", guest))
+                .andExpect(jsonPath("$.puppy.role").value("MEMBER"))
+                .andExpect(jsonPath("$.latestWalk.createdBy").value(guest));
+
+        mockMvc.perform(get(base + "/members"))
+                .andExpect(jsonPath("$[*].username", containsInAnyOrder(owner, guest)));
+
+        // A member can neither invite, delete the puppy nor remove someone else.
+        anonymousMvc.perform(post(base + "/invitations").header("Remote-User", guest))
+                .andExpect(status().isForbidden());
+        anonymousMvc.perform(delete(base).header("Remote-User", guest)).andExpect(status().isForbidden());
+        anonymousMvc.perform(delete(base + "/members/" + owner).header("Remote-User", guest))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(base + "/members/" + owner)).andExpect(status().isConflict());
+
+        anonymousMvc.perform(delete(base + "/members/" + guest).header("Remote-User", guest))
+                .andExpect(status().isNoContent());
+        anonymousMvc.perform(get(base).header("Remote-User", guest)).andExpect(status().isForbidden());
+        mockMvc.perform(delete(base + "/members/" + guest)).andExpect(status().isNotFound());
+        // What the former member recorded stays.
+        mockMvc.perform(get(base + "/walks")).andExpect(jsonPath("$[0].createdBy").value(guest));
+    }
+
+    @Test
+    void invitationCodesExpireAreReplacedAndCannotBeGuessedForever() throws Exception {
+        String guest = "guest-" + UUID.randomUUID();
+        String replaced = invite();
+        String current = invite();
+        accept(guest, replaced).andExpect(status().isNotFound());
+
+        jdbc.update("UPDATE puppy_invitation SET expires_at = TIMESTAMP '2026-12-27 12:59:00' WHERE code = ?", current);
+        accept(guest, current).andExpect(status().isNotFound());
+
+        // An account that already has a puppy keeps it, and the code stays usable.
+        String code = invite();
+        accept(owner, code).andExpect(status().isConflict());
+
+        for (int attempt = 0; attempt < 3; attempt++) {
+            accept(guest, "nope").andExpect(status().isNotFound());
+        }
+        accept(guest, code).andExpect(status().isTooManyRequests());
+        accept("patient-" + UUID.randomUUID(), code).andExpect(status().isOk());
+    }
+
+    private String invite() throws Exception {
+        String body = send(post(base + "/invitations"), null)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.expiresAt").value("2027-01-03T13:00:00"))
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.code");
+    }
+
+    private ResultActions accept(String username, String code) throws Exception {
+        return anonymousMvc.perform(post("/api/v1/invitations/accept")
+                .header("Remote-User", username)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"%s\"}".formatted(code)));
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, String json) throws Exception {

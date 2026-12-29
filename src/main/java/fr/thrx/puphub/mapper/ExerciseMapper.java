@@ -14,11 +14,13 @@ public interface ExerciseMapper {
     ExerciseResponse toResponse(ExerciseSession session, String commandName);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "createdBy", ignore = true)
     ExerciseSession toSession(ExerciseRequest request, Long puppyId);
 
     /** Replaces the session with the request, except that an omitted date keeps the recorded one. */
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "puppyId", ignore = true)
+    @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "occurredAt", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void update(ExerciseRequest request, @MappingTarget ExerciseSession session);
 }

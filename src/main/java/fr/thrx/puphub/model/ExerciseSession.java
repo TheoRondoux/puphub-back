@@ -20,6 +20,8 @@ public class ExerciseSession {
     private Long id;
 
     private Long puppyId;
+    /** Username of who recorded it. */
+    private String createdBy;
     private Long commandId;
     private Integer aloneMinutes;
     private boolean success;

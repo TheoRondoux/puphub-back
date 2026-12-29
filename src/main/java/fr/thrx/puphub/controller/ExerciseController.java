@@ -1,5 +1,6 @@
 package fr.thrx.puphub.controller;
 
+import fr.thrx.puphub.config.AuthenticationInterceptor;
 import fr.thrx.puphub.dto.ExerciseRequest;
 import fr.thrx.puphub.dto.ExerciseResponse;
 import fr.thrx.puphub.service.ExerciseService;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -35,8 +37,10 @@ public class ExerciseController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ExerciseResponse create(@PathVariable Long puppyId, @Valid @RequestBody ExerciseRequest request) {
-        return exerciseService.create(puppyId, request);
+    ExerciseResponse create(@PathVariable Long puppyId,
+            @RequestAttribute(AuthenticationInterceptor.USERNAME) String username,
+            @Valid @RequestBody ExerciseRequest request) {
+        return exerciseService.create(puppyId, username, request);
     }
 
     @PutMapping("/{exerciseId}")

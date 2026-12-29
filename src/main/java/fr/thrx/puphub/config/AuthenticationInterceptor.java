@@ -1,6 +1,6 @@
 package fr.thrx.puphub.config;
 
-import fr.thrx.puphub.service.PuppyService;
+import fr.thrx.puphub.service.SharingService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
@@ -14,7 +14,7 @@ import org.springframework.web.servlet.HandlerMapping;
 
 /**
  * Identifies the account from the header set by the reverse proxy after Authelia has authenticated the
- * request, and keeps each account on its own puppy. The header is trusted as is: the API must only be
+ * request, and keeps each account to the puppy it is a member of. The header is trusted as is: the API must only be
  * reachable through that proxy.
  */
 @Component
@@ -25,12 +25,12 @@ public class AuthenticationInterceptor implements HandlerInterceptor {
 
     private static final int MAX_USERNAME_LENGTH = 255;
 
-    private final PuppyService puppyService;
+    private final SharingService sharingService;
     private final String userHeader;
 
-    public AuthenticationInterceptor(PuppyService puppyService,
+    public AuthenticationInterceptor(SharingService sharingService,
                                      @Value("${app.auth.user-header}") String userHeader) {
-        this.puppyService = puppyService;
+        this.sharingService = sharingService;
         this.userHeader = userHeader;
     }
 
@@ -49,7 +49,7 @@ public class AuthenticationInterceptor implements HandlerInterceptor {
         // Every route under a puppy is checked here, so controllers cannot forget to.
         Map<?, ?> pathVariables = (Map<?, ?>) request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
         if (pathVariables != null && pathVariables.get("puppyId") instanceof String puppyId) {
-            puppyService.requireOwned(parseId(puppyId), username);
+            sharingService.requireMember(parseId(puppyId), username);
         }
         return true;
     }

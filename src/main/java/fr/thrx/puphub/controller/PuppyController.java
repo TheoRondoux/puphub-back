@@ -4,6 +4,7 @@ import fr.thrx.puphub.config.AuthenticationInterceptor;
 import fr.thrx.puphub.dto.PuppyRequest;
 import fr.thrx.puphub.dto.PuppyResponse;
 import fr.thrx.puphub.service.PuppyService;
+import fr.thrx.puphub.service.SharingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -24,10 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PuppyController {
 
     private final PuppyService puppyService;
+    private final SharingService sharingService;
 
     @GetMapping
     PuppyResponse getOwn(@RequestAttribute(AuthenticationInterceptor.USERNAME) String username) {
-        return puppyService.getByOwner(username);
+        return puppyService.getByMember(username);
     }
 
     @PostMapping
@@ -38,18 +40,23 @@ public class PuppyController {
     }
 
     @GetMapping("/{puppyId}")
-    PuppyResponse get(@PathVariable Long puppyId) {
-        return puppyService.toResponse(puppyService.get(puppyId));
+    PuppyResponse get(@PathVariable Long puppyId,
+                      @RequestAttribute(AuthenticationInterceptor.USERNAME) String username) {
+        return puppyService.toResponse(puppyService.get(puppyId), username);
     }
 
     @PutMapping("/{puppyId}")
-    PuppyResponse update(@PathVariable Long puppyId, @Valid @RequestBody PuppyRequest request) {
-        return puppyService.update(puppyId, request);
+    PuppyResponse update(@PathVariable Long puppyId,
+                         @RequestAttribute(AuthenticationInterceptor.USERNAME) String username,
+                         @Valid @RequestBody PuppyRequest request) {
+        return puppyService.update(puppyId, username, request);
     }
 
     @DeleteMapping("/{puppyId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable Long puppyId) {
+    void delete(@PathVariable Long puppyId,
+                @RequestAttribute(AuthenticationInterceptor.USERNAME) String username) {
+        sharingService.requireOwner(puppyId, username);
         puppyService.delete(puppyId);
     }
 }

@@ -35,10 +35,11 @@ public class NeedService {
                 .stream().map(needMapper::toResponse).toList();
     }
 
-    public NeedResponse create(Long puppyId, NeedRequest request) {
+    public NeedResponse create(Long puppyId, String username, NeedRequest request) {
         puppyService.requireExists(puppyId);
         Need need = new Need();
         need.setPuppyId(puppyId);
+        need.setCreatedBy(username);
         needMapper.update(request, need);
         needRepository.save(need);
         achievementService.evaluate(puppyId);

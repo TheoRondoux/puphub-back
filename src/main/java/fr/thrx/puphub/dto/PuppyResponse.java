@@ -1,5 +1,6 @@
 package fr.thrx.puphub.dto;
 
+import fr.thrx.puphub.model.MemberRole;
 import java.time.LocalDate;
 
 public record PuppyResponse(
@@ -9,7 +10,9 @@ public record PuppyResponse(
         Integer ageAtArrivalMonths,
         LocalDate arrivalDate,
         Age age,
-        boolean hasPhoto) {
+        boolean hasPhoto,
+        /** Role of the account asking. */
+        MemberRole role) {
 
     public record Age(int months, int days) {
     }
