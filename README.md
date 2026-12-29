@@ -1,10 +1,178 @@
 # puphub-back
 
-API de PupHub, l'application de suivi de l'apprentissage du chiot.
+L'API de PupHub, le carnet de ton chiot, de son arrivée à ses premiers exploits.
 
-Java 25, Spring Boot 4, Lombok, Flyway, PostgreSQL.
+PupHub est une application auto-hébergée qui suit l'apprentissage d'un chiot : la propreté, les balades, l'obéissance et la solitude, seul ou à plusieurs. **Ce dépôt ne contient que le back.** L'interface est dans [puphub](https://github.com/TheoRondoux/puphub) : c'est là qu'il faut aller pour découvrir l'application et l'installer en entier.
 
-## Architecture
+| Dépôt | Contenu | Image |
+| --- | --- | --- |
+| [puphub](https://github.com/TheoRondoux/puphub) | Front React, sert l'application et relaie `/api` vers le back | `ghcr.io/theorondoux/puphub` |
+| [puphub-back](https://github.com/TheoRondoux/puphub-back) | API Java et base PostgreSQL (ce dépôt) | `ghcr.io/theorondoux/puphub-back` |
+
+```
+navigateur → reverse proxy + Authelia → puphub (front) → puphub-back → PostgreSQL
+```
+
+Java 25, Spring Boot 4, Lombok, MapStruct, Flyway, PostgreSQL 16.
+
+## Sommaire
+
+- [Démarrer en local](#démarrer-en-local)
+- [Configuration](#configuration)
+- [Déployer](#déployer)
+- [Comptes et partage](#comptes-et-partage)
+- [API](#api)
+- [Règles métier](#règles-métier)
+- [Développer](#développer)
+- [Publier une version](#publier-une-version)
+- [Licence](#licence)
+
+## Démarrer en local
+
+Tout dans Docker, base et API sur `http://localhost:8080` :
+
+```bash
+docker compose up -d --build
+```
+
+Pour développer, avec JDK 25 et seulement la base dans Docker :
+
+```bash
+docker compose up -d db
+```
+
+```bash
+DB_USER=puphub DB_PASSWORD=puphub SERVER_ADDRESS=127.0.0.1 APP_AUTH_USER_HEADER=Remote-User ./mvnw spring-boot:run
+```
+
+Sans Authelia, on indique soi-même le compte dans l'en-tête :
+
+```bash
+curl -H 'Remote-User: dev' -H 'Content-Type: application/json' -d '{"name":"Milo","birthDate":"2026-08-14"}' http://localhost:8080/api/v1/puppies
+```
+
+```bash
+curl -H 'Remote-User: dev' http://localhost:8080/api/v1/puppies
+```
+
+Pour l'interface, lancer ensuite [puphub](https://github.com/TheoRondoux/puphub) avec `npm run dev`.
+
+## Configuration
+
+| Variable | Rôle | Défaut |
+| --- | --- | --- |
+| `DB_URL` | URL JDBC de la base | `jdbc:postgresql://localhost:5432/puphub` |
+| `DB_USER` | Utilisateur de la base | obligatoire |
+| `DB_PASSWORD` | Mot de passe de la base | obligatoire |
+| `APP_AUTH_USER_HEADER` | En-tête qui porte le compte, `Remote-User` avec Authelia | obligatoire |
+| `SERVER_ADDRESS` | Interface d'écoute | obligatoire (`0.0.0.0` dans l'image Docker) |
+| `APP_TIME_ZONE` | Fuseau qui définit « aujourd'hui » et les nuits | `Europe/Paris` |
+| `APP_CORS_ORIGINS` | Origines autorisées, séparées par des virgules | `http://localhost:3000,http://localhost:5173` |
+
+## Déployer
+
+Un exemple complet (base, back et front) se trouve dans le README de [puphub](https://github.com/TheoRondoux/puphub).
+
+- **L'API fait confiance à l'en-tête du compte.** Elle ne doit être joignable que par le front ou le reverse proxy, et le reverse proxy qui authentifie doit écraser tout `Remote-User` envoyé par le client.
+- Définir `DB_PASSWORD` avant la première création de la base.
+- Définir `APP_CORS_ORIGINS` avec l'adresse publique de l'application.
+- Les migrations de base (Flyway, `src/main/resources/db/migration`) s'appliquent au démarrage. **Sauvegarder la base avant chaque montée de version.**
+
+## Comptes et partage
+
+PupHub ne gère pas les comptes : Authelia (ou un équivalent) authentifie et transmet l'identifiant. Sans lui, l'API répond 401.
+
+Un compte suit au plus un chiot. Celui qui le crée est `OWNER`, les personnes invitées sont `MEMBER`.
+
+| | `OWNER` | `MEMBER` |
+| --- | --- | --- |
+| Consulter et saisir | oui | oui |
+| Inviter, retirer des membres | oui | non |
+| Supprimer le chiot | oui | non |
+| Quitter le partage | non | oui |
+
+1. Le propriétaire génère un code `XXX-XXX` (chiffres et majuscules). Un nouveau code remplace le précédent.
+2. L'autre personne, qui a déjà un compte Authelia, le saisit. Tiret et majuscules sont facultatifs.
+3. Le code est supprimé dès qu'il a servi. Sans usage, il expire au bout de 7 jours.
+
+Après 5 essais ratés en 15 minutes, un compte reçoit 429 (compteur en mémoire, remis à zéro au redémarrage).
+
+## API
+
+Préfixe : `/api/v1`. JSON en camelCase, dates `2026-12-27`, heures `16:20`, date et heure `2026-12-27T16:20:00`, erreurs au format Problem Details.
+
+### Profil et partage
+
+| Méthode et chemin | Rôle | Corps |
+| --- | --- | --- |
+| `GET /puppies` | Le chiot du compte, ou 404 | |
+| `POST /puppies` | Créer un chiot | `name`, puis `birthDate` ou `ageAtArrivalMonths` et `arrivalDate` |
+| `GET`, `PUT`, `DELETE /puppies/{id}` | Lire, modifier, supprimer | comme à la création |
+| `GET`, `PUT /puppies/{id}/photo` | Photo JPEG, PNG ou WebP, 5 Mo au plus | multipart, champ `file` |
+| `POST /puppies/{id}/invitations` | Générer un code (propriétaire) | |
+| `POST /invitations/accept` | Rejoindre un chiot | `code` |
+| `GET /puppies/{id}/members` | Lister les membres | |
+| `DELETE /puppies/{id}/members/{username}` | Retirer un membre, ou partir | |
+
+### Suivi
+
+Tous les chemins qui suivent commencent par `/puppies/{id}`.
+
+| Méthode et chemin | Rôle | Corps |
+| --- | --- | --- |
+| `GET /dashboard` | Résumé du jour | |
+| `GET`, `POST /needs` ; `PUT`, `DELETE /needs/{needId}` | Besoins | `type` (`PEE`, `POO`), `occurredAt`, `outdoor`, `location`, `note` |
+| `GET`, `POST /walks` ; `PUT`, `DELETE /walks/{walkId}` | Balades | `startedAt`, `durationMinutes`, `location`, `note` |
+| `GET`, `POST /exercises` ; `PUT`, `DELETE /exercises/{exerciseId}` | Obéissance et solitude | `commandId` ou `aloneMinutes`, `success`, `occurredAt`, `note` |
+| `GET`, `POST /commands` ; `DELETE /commands/{commandId}` | Commandes suivies | `name` |
+| `GET`, `POST /solitude-steps` ; `DELETE /solitude-steps/{stepId}` | Paliers de solitude | `minutes` |
+| `GET /days/{date}` ; `POST /days/{date}/steps` | Étapes d'une journée | `title` ou `titleCode`, `category`, `status`, `plannedTime`, `actualTime`, `location`, `note` |
+| `PUT`, `DELETE /days/steps/{stepId}` | Modifier une étape | comme ci-dessus |
+| `GET`, `PUT /reminder-settings` | Horaires et rappels | `walkTimes`, `mealTimes`, réglages des rappels et du silence la nuit |
+| `GET /achievements` | Tampons | |
+| `POST /achievements/{code}/acknowledge` | Marquer un tampon comme vu (`?targetMinutes=` pour `ALONE`, `?commandId=` pour `COMMAND`) | |
+| `GET`, `PUT /goals` | Objectifs de propreté | `nightStreakGoal`, `dayStreakGoal` |
+| `GET`, `POST /checklist` ; `PUT`, `DELETE /checklist/{itemId}` | Avant l'arrivée | `label`, `checked`, `category` (`EQUIPMENT`, `PREPARATION`) |
+
+Valeurs d'une étape : `category` vaut `MEAL`, `WALK`, `EXERCISE`, `SOLITUDE` ou `OTHER` ; `status` vaut `TODO`, `DONE`, `PARTIAL` ou `MISSED`.
+
+Les listes `needs`, `walks` et `exercises` acceptent `?from=&to=` (30 derniers jours par défaut). Leurs éléments portent `createdBy`, le compte qui les a saisis. Le profil du chiot porte `role`.
+
+### Erreurs
+
+| Code | Cause |
+| --- | --- |
+| 400 | Corps ou paramètre invalide |
+| 401 | En-tête du compte absent |
+| 403 | Chiot d'un autre compte, ou action réservée au propriétaire |
+| 404 | Élément inexistant, code d'invitation inconnu ou expiré |
+| 409 | Compte qui a déjà un chiot, doublon, départ du propriétaire |
+| 415 | Photo dans un format refusé |
+| 429 | Trop d'essais de code |
+
+## Règles métier
+
+**Nouveau chiot.** Il reçoit des horaires (5 sorties, 3 repas, silence de 22 h à 7 h), 6 commandes, des paliers de solitude de 30, 60, 120 et 240 minutes, et une checklist par défaut. Tout est modifiable.
+
+**Propreté.**
+- `outdoor: false` signifie un accident.
+- La nuit correspond à la plage « silence la nuit » des rappels.
+- Un jour compte dans la série s'il a au moins un besoin saisi et aucun accident.
+- Une nuit est propre si aucun accident n'y est saisi, à partir du premier besoin enregistré.
+
+**Tampons.**
+- Ils récompensent la propreté de jour et de nuit, chaque palier de solitude et chaque commande. « Chiot parfait » demande tous les autres.
+- Une commande est acquise quand ses 5 derniers essais sont réussis.
+- Un tampon obtenu le reste. Tant qu'il n'est pas marqué comme vu, il apparaît dans `newAchievements` du tableau de bord, pour tous les membres.
+- Supprimer une commande ou un palier retire son tampon de la liste.
+
+**Journée.** Les étapes sont générées depuis les horaires, jamais pour un jour passé. Enregistrer une balade coche la sortie prévue la plus proche, à 90 minutes près.
+
+**Libellés.** L'API n'en rédige pas pour ce qu'elle génère : le front traduit les codes (tampons et `titleCode` des étapes : `BREAKFAST`, `LUNCH`, `DINNER`, `MORNING_WALK`, `WALK`, `LAST_WALK`, `SOLITUDE_SESSION`). Un `title` saisi est prioritaire.
+
+**Rappels.** Ils sont enregistrés, mais aucune notification n'est envoyée.
+
+## Développer
 
 MVC en couches, sous `src/main/java/fr/thrx/puphub` :
 
@@ -16,103 +184,24 @@ MVC en couches, sous `src/main/java/fr/thrx/puphub` :
 | `model` | Entités et énumérations |
 | `dto` | Corps des requêtes et des réponses (la vue, en JSON) |
 | `mapper` | Conversions entre entités et DTO (MapStruct) |
-| `config`, `exception` | Configuration et gestion des erreurs |
+| `config`, `exception` | Configuration, authentification et gestion des erreurs |
 
-## Lancer
+L'accès à un chiot est vérifié en un seul endroit, `AuthenticationInterceptor`, pour toute route qui contient `{puppyId}`.
 
-Tout dans Docker (base et API sur `http://localhost:8080`) :
-
-```bash
-docker compose up -d --build
-```
-
-Pour développer, seulement la base dans Docker :
+Tests d'intégration (Docker requis, via Testcontainers), avec les variables obligatoires :
 
 ```bash
-docker compose up -d db
+DB_USER=puphub DB_PASSWORD=puphub SERVER_ADDRESS=127.0.0.1 APP_AUTH_USER_HEADER=Remote-User ./mvnw verify
 ```
 
-```bash
-./mvnw spring-boot:run
-```
-
-En production, définir `DB_PASSWORD` (avant la première création de la base) et `APP_CORS_ORIGINS`, par exemple dans un fichier `.env` à côté de `docker-compose.yml`.
-
-Tests (Docker requis, via Testcontainers) :
-
-```bash
-./mvnw verify
-```
-
-Variables : `DB_URL`, `DB_USER`, `DB_PASSWORD`, `APP_TIME_ZONE` (défaut `Europe/Paris`), `APP_CORS_ORIGINS`.
-
-Les migrations sont dans `src/main/resources/db/migration`.
+Le contrat de l'API est repris par les types du front, dans `src/api/` de [puphub](https://github.com/TheoRondoux/puphub) : un changement de DTO se répercute des deux côtés.
 
 ## Publier une version
 
-Publier une release GitHub avec un tag `v1.2.3` construit l'image et la pousse sur `ghcr.io/<propriétaire>/puphub-back` (tags `1.2.3`, `1.2` et `latest`, sauf `latest` pour une pré-version). La version du pom est celle du tag ; une fois l'image publiée, le workflow la commite sur `main` (`chore: version 1.2.3`). Rien n'est à modifier à la main, mais `main` doit accepter les push de GitHub Actions.
+Publier une release GitHub avec un tag `1.2.3` (ou `v1.2.3`) lance les tests, construit l'image et la pousse sur `ghcr.io/theorondoux/puphub-back` (tags `1.2.3`, `1.2` et `latest`, sauf `latest` pour une pré-version). La version du pom est celle du tag ; une fois l'image publiée, le workflow la commite sur `main` (`chore: version 1.2.3`). `main` doit accepter les push de GitHub Actions.
 
-## Comptes
+## Licence
 
-L'authentification est faite par Authelia, devant l'API : le reverse proxy transmet l'identifiant du compte dans l'en-tête `Remote-User` (`APP_AUTH_USER_HEADER` pour le changer). Sans lui, l'API répond 401.
+Copyright (C) 2026 Théo Rondoux
 
-- Un compte a au plus un chiot (un second `POST /api/v1/puppies` répond 409).
-- `GET /api/v1/puppies` renvoie le chiot du compte, ou 404 s'il n'en a pas.
-- Le chiot d'un autre compte répond 403, un chiot inexistant 404.
-
-## Partage
-
-Un chiot peut être partagé entre plusieurs comptes. Celui qui l'a créé est `OWNER`, les autres sont `MEMBER` (champ `role` du profil). Un membre consulte et saisit tout ; seul le propriétaire invite, retire des membres et supprime le chiot.
-
-- Le propriétaire génère un code `XXX-XXX` (chiffres et majuscules), à usage unique et valable 7 jours. Un nouveau code remplace le précédent.
-- L'invité, qui doit déjà avoir un compte Authelia, saisit le code (tiret et majuscules facultatifs). S'il a déjà un chiot, la réponse est 409.
-- Après 5 essais ratés en 15 minutes, un compte reçoit 429 (compteur en mémoire, remis à zéro au redémarrage).
-- Un membre peut partir ; le propriétaire ne le peut pas.
-- Les besoins, balades et exercices portent leur auteur (`createdBy`). Les rappels et l'acquittement des succès sont communs.
-
-L'API fait confiance à cet en-tête. Elle ne doit être joignable **que** par le proxy, qui doit écraser tout `Remote-User` envoyé par le client. Elle écoute sur `127.0.0.1` par défaut (`SERVER_ADDRESS` pour le changer).
-
-En local, sans Authelia :
-
-```bash
-curl -H 'Remote-User: dev' http://localhost:8080/api/v1/puppies
-```
-
-## Endpoints
-
-Préfixe : `/api/v1/puppies`. JSON en camelCase, dates `2026-12-27`, heures `16:20`, erreurs au format Problem Details.
-
-| Méthode et chemin | Écran |
-| --- | --- |
-| `GET`, `POST /` ; `GET`, `PUT`, `DELETE /{id}` | Profil du chiot |
-| `GET`, `PUT /{id}/photo` (multipart, champ `file`) | Profil du chiot |
-| `POST /{id}/invitations` ; `GET /{id}/members` ; `DELETE /{id}/members/{username}` | Partage |
-| `POST /api/v1/invitations/accept` (`{"code":"XXX-XXX"}`, sans le préfixe) | Rejoindre un chiot |
-| `GET /{id}/dashboard` | Tableau de bord, accueil mobile |
-| `GET`, `POST /{id}/needs` ; `PUT`, `DELETE /{id}/needs/{needId}` | Besoins |
-| `GET`, `POST /{id}/walks` ; `PUT`, `DELETE /{id}/walks/{walkId}` | Balades |
-| `GET`, `POST /{id}/exercises` ; `PUT`, `DELETE /{id}/exercises/{exerciseId}` | Obéissance, solitude |
-| `GET`, `POST /{id}/commands` ; `DELETE /{id}/commands/{commandId}` | Commandes suivies |
-| `GET`, `POST /{id}/solitude-steps` ; `DELETE /{id}/solitude-steps/{stepId}` | Paliers de solitude |
-| `GET /{id}/days/{date}` ; `POST /{id}/days/{date}/steps` | Ma journée |
-| `PUT`, `DELETE /{id}/days/steps/{stepId}` | Modifier une étape |
-| `GET`, `PUT /{id}/reminder-settings` | Rappels |
-| `GET /{id}/achievements` ; `POST /{id}/achievements/{code}/acknowledge` (`?targetMinutes=` pour `ALONE`, `?commandId=` pour `COMMAND`) | Succès, « Succès débloqué ! » |
-| `GET`, `PUT /{id}/goals` | Objectifs de propreté |
-| `GET`, `POST /{id}/checklist` ; `PUT`, `DELETE /{id}/checklist/{itemId}` | Avant l'arrivée |
-
-Les listes `needs`, `walks` et `exercises` acceptent `?from=&to=` (30 derniers jours par défaut).
-
-## Règles métier
-
-- Un besoin a un champ `outdoor` ; `false` signifie un accident.
-- Une nuit correspond à la plage « silence la nuit » des rappels. Un jour compte dans la série de jour s'il a au moins un besoin saisi. Une nuit est propre si aucun accident n'y est saisi, à partir du premier besoin enregistré.
-- Un nouveau chiot reçoit une checklist par défaut (`EQUIPMENT` et `PREPARATION`), modifiable comme le reste ; un élément ajouté sans catégorie va dans `PREPARATION`.
-- Une commande est acquise quand ses 5 derniers essais sont réussis.
-- Un succès débloqué le reste. Tant qu'il n'est pas acquitté, il apparaît dans `newAchievements` du tableau de bord.
-- L'API ne rédige pas de libellés : le front traduit les codes (succès, `titleCode` des étapes : `BREAKFAST`, `LUNCH`, `DINNER`, `MORNING_WALK`, `WALK`, `LAST_WALK`, `SOLITUDE_SESSION`). Un `title` saisi par l'utilisateur est prioritaire.
-- Les étapes d'une journée sont générées depuis les rappels. Enregistrer une balade coche l'étape « sortie » la plus proche (à 90 min près).
-
-## Limites actuelles
-
-- Les rappels sont enregistrés mais aucune notification n'est envoyée.
+PupHub est distribué sous licence [GNU AGPL v3](LICENSE). Tu peux l'utiliser, le modifier et le redistribuer ; une version modifiée, même seulement proposée en ligne, doit publier son code source sous la même licence.
