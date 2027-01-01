@@ -35,11 +35,8 @@ public class ReminderSettings {
     @SortNatural
     private Set<LocalTime> mealTimes = new TreeSet<>();
 
-    private boolean walkReminderEnabled = true;
     @Column(name = "walk_reminder_minutes")
     private int walkReminderMinutesBefore = 10;
-    private boolean mealReminderEnabled = true;
-    private boolean solitudeReminderEnabled = true;
     private LocalTime solitudeTime = LocalTime.of(16, 0);
     private boolean quietHoursEnabled = true;
     private LocalTime quietStart = LocalTime.of(22, 0);

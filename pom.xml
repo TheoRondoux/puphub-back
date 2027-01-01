@@ -25,6 +25,7 @@
     <properties>
         <java.version>25</java.version>
         <mapstruct.version>1.7.0</mapstruct.version>
+        <webpush.version>1.3.0</webpush.version>
     </properties>
 
     <dependencies>
@@ -62,6 +63,12 @@
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
             <version>${mapstruct.version}</version>
+        </dependency>
+        <!-- VAPID and aes128gcm on top of the JDK cryptography. -->
+        <dependency>
+            <groupId>com.interaso</groupId>
+            <artifactId>webpush</artifactId>
+            <version>${webpush.version}</version>
         </dependency>
 
         <dependency>

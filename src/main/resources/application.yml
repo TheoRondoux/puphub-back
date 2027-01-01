@@ -28,3 +28,11 @@ app:
   time-zone: ${APP_TIME_ZONE:Europe/Paris}
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:3000,http://localhost:5173}
+  push:
+    # Every minute, in the app time zone. "-" turns the sending off.
+    cron: "0 * * * * *"
+    # Notifications stay disabled while the three values are empty.
+    vapid:
+      public-key: ${VAPID_PUBLIC_KEY:}
+      private-key: ${VAPID_PRIVATE_KEY:}
+      subject: ${VAPID_SUBJECT:}

@@ -39,7 +39,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-@SpringBootTest
+// Without VAPID keys, as on an installation that never configured notifications.
+@SpringBootTest(properties = {
+        "app.push.vapid.public-key=", "app.push.vapid.private-key=", "app.push.vapid.subject="})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, ApiIntegrationTest.FixedClock.class})
 class ApiIntegrationTest {
@@ -112,15 +114,13 @@ class ApiIntegrationTest {
         mockMvc.perform(delete(stepPath)).andExpect(status().isNoContent());
 
         send(put(base + "/reminder-settings"), """
-                {"walkTimes":["09:00"],"mealTimes":[],"walkReminderEnabled":true,"walkReminderMinutesBefore":10,
-                 "mealReminderEnabled":false,"solitudeReminderEnabled":true,"solitudeTime":"16:00",
+                {"walkTimes":["09:00"],"mealTimes":[],"walkReminderMinutesBefore":10,"solitudeTime":"16:00",
                  "quietHoursEnabled":true,"quietStart":"22:00","quietEnd":"07:00"}""")
                 .andExpect(status().isOk());
 
         mockMvc.perform(get(base + "/reminder-settings"))
                 .andExpect(jsonPath("$.walkTimes.length()").value(1))
                 .andExpect(jsonPath("$.mealTimes.length()").value(0))
-                .andExpect(jsonPath("$.mealReminderEnabled").value(false))
                 .andExpect(jsonPath("$.walkReminderMinutesBefore").value(10));
         send(put(base), """
                 {"name":"  Rex ","birthDate":"2026-08-14"}""")
@@ -477,6 +477,22 @@ class ApiIntegrationTest {
         }
         accept(guest, code).andExpect(status().isTooManyRequests());
         accept("patient-" + UUID.randomUUID(), code).andExpect(status().isOk());
+    }
+
+    @Test
+    void pushRoutesSayThatNotificationsAreNotConfigured() throws Exception {
+        String detail = "Push notifications are not configured on this server";
+        mockMvc.perform(get("/api/v1/push/public-key"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value(detail));
+        mockMvc.perform(get("/api/v1/push/preferences")).andExpect(status().isServiceUnavailable());
+        send(post("/api/v1/push/subscriptions"), """
+                {"endpoint":"https://push.example.org/x","keys":{"p256dh":"B%s","auth":"%s"}}"""
+                .formatted("A".repeat(86), "A".repeat(22)))
+                .andExpect(status().isServiceUnavailable());
+        send(delete("/api/v1/push/subscriptions"), """
+                {"endpoint":"https://push.example.org/x"}""")
+                .andExpect(status().isServiceUnavailable());
     }
 
     private String invite() throws Exception {

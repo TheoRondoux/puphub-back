@@ -80,7 +80,7 @@ public record Cleanliness(int dayStreak, int nightStreak, int dryNightsLastWeek)
         return now.toLocalTime().isBefore(end) ? latest.minusDays(1) : latest;
     }
 
-    private static boolean isNight(LocalTime time, LocalTime start, LocalTime end) {
+    static boolean isNight(LocalTime time, LocalTime start, LocalTime end) {
         return start.isAfter(end)
                 ? !time.isBefore(start) || time.isBefore(end)
                 : !time.isBefore(start) && time.isBefore(end);
