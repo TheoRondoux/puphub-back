@@ -74,6 +74,30 @@ Pour l'interface, lancer ensuite [puphub](https://github.com/TheoRondoux/puphub)
 | `SERVER_ADDRESS` | Interface d'écoute | obligatoire (`0.0.0.0` dans l'image Docker) |
 | `APP_TIME_ZONE` | Fuseau qui définit « aujourd'hui » et les nuits | `Europe/Paris` |
 | `APP_CORS_ORIGINS` | Origines autorisées, séparées par des virgules | `http://localhost:3000,http://localhost:5173` |
+| `VAPID_PUBLIC_KEY` | Clé publique des notifications | vide : notifications désactivées |
+| `VAPID_PRIVATE_KEY` | Clé privée des notifications, à garder secrète | vide |
+| `VAPID_SUBJECT` | Contact transmis aux services de push, `mailto:…` ou `https://…` | vide |
+
+### Notifications
+
+Les rappels sont envoyés en notifications Web Push. Pour les activer, générer une paire de clés VAPID, une seule fois par installation :
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Renseigner ensuite les trois variables, par exemple dans un fichier `.env` à côté de `docker-compose.yml` (ignoré par git) :
+
+```
+VAPID_PUBLIC_KEY=<Public Key>
+VAPID_PRIVATE_KEY=<Private Key>
+VAPID_SUBJECT=mailto:moi@exemple.fr
+```
+
+- Sans aucune des trois, l'application démarre normalement et les routes `/push` répondent 503.
+- Avec une partie seulement, ou des clés invalides, le démarrage échoue.
+- Changer de clés invalide les abonnements existants : chaque appareil doit se réabonner.
+- Le back doit pouvoir joindre en HTTPS les services de push des navigateurs (Google, Mozilla, Apple).
 
 ## Déployer
 
@@ -134,7 +158,7 @@ Tous les chemins qui suivent commencent par `/puppies/{id}`.
 | `GET`, `POST /solitude-steps` ; `DELETE /solitude-steps/{stepId}` | Paliers de solitude | `minutes` |
 | `GET /days/{date}` ; `POST /days/{date}/steps` | Étapes d'une journée | `title` ou `titleCode`, `category`, `status`, `plannedTime`, `actualTime`, `location`, `note` |
 | `PUT`, `DELETE /days/steps/{stepId}` | Modifier une étape | comme ci-dessus |
-| `GET`, `PUT /reminder-settings` | Horaires et rappels | `walkTimes`, `mealTimes`, réglages des rappels et du silence la nuit |
+| `GET`, `PUT /reminder-settings` | Horaires et rappels | `walkTimes`, `mealTimes`, `walkReminderMinutesBefore`, `solitudeTime`, silence la nuit (communs au carnet) |
 | `GET /achievements` | Tampons | |
 | `POST /achievements/{code}/acknowledge` | Marquer un tampon comme vu (`?targetMinutes=` pour `ALONE`, `?commandId=` pour `COMMAND`) | |
 | `GET`, `PUT /goals` | Objectifs de propreté | `nightStreakGoal`, `dayStreakGoal` |
@@ -144,6 +168,29 @@ Valeurs d'une étape : `category` vaut `MEAL`, `WALK`, `EXERCISE`, `SOLITUDE` ou
 
 Les listes `needs`, `walks` et `exercises` acceptent `?from=&to=` (30 derniers jours par défaut). Leurs éléments portent `createdBy`, le compte qui les a saisis. Le profil du chiot porte `role`.
 
+### Notifications
+
+Ces routes portent sur le compte, pas sur un chiot désigné : un compte sans chiot reçoit 404.
+
+| Méthode et chemin | Rôle | Corps | Réponse |
+| --- | --- | --- | --- |
+| `GET /push/public-key` | Clé publique VAPID | | 200 `{"publicKey":"…"}` |
+| `POST /push/subscriptions` | Abonner un appareil, ou mettre à jour le même `endpoint` | `PushSubscription.toJSON()` : `endpoint`, `keys.p256dh`, `keys.auth` | 204 |
+| `DELETE /push/subscriptions` | Désabonner un de ses appareils | `endpoint` | 204 |
+
+| `GET /push/preferences` | Les rappels que le compte veut recevoir | | 200, comme ci-dessous |
+| `PUT /push/preferences` | Les choisir, pour tous ses appareils | `walkReminderEnabled`, `mealReminderEnabled`, `solitudeReminderEnabled` | 200 |
+
+L'`endpoint` doit être une URL `https` vers une adresse publique.
+
+Chaque message porte des données, que le service worker du front met en mots :
+
+```json
+{"type":"WALK","titleCode":"MORNING_WALK","title":null,"date":"2027-03-10","plannedTime":"08:00:00","puppyName":"Milo"}
+```
+
+`type` vaut `WALK`, `MEAL` ou `SOLITUDE` ; `date` et `plannedTime` sont ceux de l'étape (et non l'heure d'envoi). Un `title` non nul est prioritaire sur `titleCode` ; `titleCode` peut être nul.
+
 ### Erreurs
 
 | Code | Cause |
@@ -151,10 +198,11 @@ Les listes `needs`, `walks` et `exercises` acceptent `?from=&to=` (30 derniers j
 | 400 | Corps ou paramètre invalide |
 | 401 | En-tête du compte absent |
 | 403 | Chiot d'un autre compte, ou action réservée au propriétaire |
-| 404 | Élément inexistant, code d'invitation inconnu ou expiré |
+| 404 | Élément inexistant, code d'invitation inconnu ou expiré, compte sans chiot |
 | 409 | Compte qui a déjà un chiot, doublon, départ du propriétaire |
 | 415 | Photo dans un format refusé |
 | 429 | Trop d'essais de code |
+| 503 | Notifications non configurées sur le serveur |
 
 ## Règles métier
 
@@ -176,7 +224,15 @@ Les listes `needs`, `walks` et `exercises` acceptent `?from=&to=` (30 derniers j
 
 **Libellés.** L'API n'en rédige pas pour ce qu'elle génère : le front traduit les codes (tampons et `titleCode` des étapes : `BREAKFAST`, `LUNCH`, `DINNER`, `MORNING_WALK`, `WALK`, `LAST_WALK`, `SOLITUDE_SESSION`). Un `title` saisi est prioritaire.
 
-**Rappels.** Ils sont enregistrés, mais aucune notification n'est envoyée.
+**Rappels.** Envoyés chaque minute, dans le fuseau `APP_TIME_ZONE`, à tous les appareils abonnés des membres du chiot.
+- Ils partent des étapes du jour encore `TODO`, générées au besoin même si personne n'a ouvert l'application. Une heure modifiée ou une étape ajoutée à la main est suivie.
+- Sorties : `walkReminderMinutesBefore` minutes avant. Repas et solitude : à l'heure de l'étape. Les étapes `EXERCISE` et `OTHER` n'ont pas de rappel. Sans palier de solitude, il n'y a pas d'étape, donc pas de rappel de solitude.
+- Chaque compte active ou coupe chaque type (`/push/preferences`), activé par défaut. Ce choix vaut pour tous ses appareils et survit à un réabonnement ; il est oublié si le compte quitte le carnet. Les horaires, le délai avant sortie et le silence la nuit restent communs (`/reminder-settings`).
+- Silence la nuit : rien de `quietStart` (compris) à `quietEnd` (exclu), et ce qui tombait pendant la nuit n'est pas rattrapé.
+- Un rappel ne part qu'une fois. Après une coupure, ceux qui ont plus de 5 minutes de retard sont abandonnés. Un envoi qui échoue n'est pas retenté.
+- Les services de push gardent un message au plus 15 minutes pour un appareil injoignable (urgence `high`). Un abonnement qu'ils ne connaissent plus (404 ou 410) est supprimé.
+
+**Date d'arrivée.** Aucun rappel tant que `arrivalDate` est dans le futur ; ils commencent le jour même, heures de silence comprises. Sans date d'arrivée, ils sont envoyés normalement. Un changement de date s'applique dès la minute suivante.
 
 ## Développer
 
@@ -193,6 +249,8 @@ MVC en couches, sous `src/main/java/fr/thrx/puphub` :
 | `config`, `exception` | Configuration, authentification et gestion des erreurs |
 
 L'accès à un chiot est vérifié en un seul endroit, `AuthenticationInterceptor`, pour toute route qui contient `{puppyId}`.
+
+Le chiffrement et la signature Web Push viennent de [`com.interaso:webpush`](https://github.com/interaso/webpush) (MIT), qui s'appuie sur la cryptographie du JDK, sans autre dépendance que la bibliothèque standard Kotlin. L'envoi HTTP est fait par `WebPushSender`.
 
 Tests d'intégration (Docker requis, via Testcontainers), avec les variables obligatoires :
 

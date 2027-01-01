@@ -116,7 +116,8 @@ public class DayService {
                 .toList();
     }
 
-    private void planIfNeeded(Long puppyId, LocalDate date) {
+    /** Generates the steps of the day from the settings, once. */
+    public void planIfNeeded(Long puppyId, LocalDate date) {
         // Past days are never filled in after the fact.
         if (date.isBefore(LocalDate.now(clock)) || dayPlanRepository.claim(puppyId, date) == 0) {
             return;

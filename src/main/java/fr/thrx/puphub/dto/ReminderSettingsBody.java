@@ -11,10 +11,7 @@ import java.util.Set;
 public record ReminderSettingsBody(
         @NotNull @Size(max = 24) Set<@NotNull LocalTime> walkTimes,
         @NotNull @Size(max = 12) Set<@NotNull LocalTime> mealTimes,
-        @NotNull Boolean walkReminderEnabled,
         @NotNull @Min(0) @Max(120) Integer walkReminderMinutesBefore,
-        @NotNull Boolean mealReminderEnabled,
-        @NotNull Boolean solitudeReminderEnabled,
         @NotNull LocalTime solitudeTime,
         @NotNull Boolean quietHoursEnabled,
         @NotNull LocalTime quietStart,

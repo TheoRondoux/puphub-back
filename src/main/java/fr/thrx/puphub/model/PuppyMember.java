@@ -7,6 +7,7 @@ import jakarta.persistence.Id;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /** An account with access to a puppy. */
 @Entity
@@ -24,4 +25,21 @@ public class PuppyMember {
     private MemberRole role;
 
     private LocalDateTime joinedAt;
+
+    /** The reminders this account wants on its devices. */
+    @Setter
+    private boolean walkReminderEnabled = true;
+    @Setter
+    private boolean mealReminderEnabled = true;
+    @Setter
+    private boolean solitudeReminderEnabled = true;
+
+    public boolean wants(StepCategory category) {
+        return switch (category) {
+            case WALK -> walkReminderEnabled;
+            case MEAL -> mealReminderEnabled;
+            case SOLITUDE -> solitudeReminderEnabled;
+            case EXERCISE, OTHER -> false;
+        };
+    }
 }
